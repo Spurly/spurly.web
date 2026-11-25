@@ -28,18 +28,20 @@ export function Row({
       } : undefined}
       aria-selected={selectable ? isSelected : undefined}
       data-tone={tone || undefined}
+      /* Hover LIFT: 3px up, a 0.4% scale and a layered shadow (tight contact + coloured mid + wide ambient) so the row comes
+         forward with depth. Centred scale is about 3px per side, so it never reads as a sideways nudge. Off for reduced-motion. */
       /* The accent edge is an INSET SHADOW, not a border or a pseudo-element:
          a border would shift every cell by 2px on hover, and a row that nudges
          sideways under the cursor feels broken. Shadows don't affect layout, so
          this is free. Requires border-collapse: separate on the table — under
          `collapse`, shadows on a <tr> don't paint reliably. */
       className={[
-        'group ui-row relative transition-[background-color,box-shadow] duration-[140ms]',
+        'group ui-row relative transition-[background-color,box-shadow,transform] duration-[180ms] ease-[var(--ui-ease)] hover:-translate-y-[3px] hover:scale-[1.004] hover:z-[2] motion-reduce:hover:translate-y-0 motion-reduce:hover:scale-100',
         index % 2 === 1 ? 'ui-row--alt' : '',
         onRowClick ? 'cursor-pointer' : '',
         isSelected
           ? 'bg-[var(--ui-accent-tint)] shadow-[inset_2px_0_0_var(--ui-accent)]'
-          : 'hover:bg-[var(--ui-surface-hover)] hover:shadow-[inset_2px_0_0_var(--ui-accent)]',
+          : 'hover:bg-[color-mix(in_srgb,var(--ui-accent-tint)_45%,var(--ui-surface-hover))] hover:shadow-[inset_2px_0_0_var(--ui-accent),0_1px_2px_rgba(25,35,95,0.10),0_10px_22px_-6px_rgba(59,91,219,0.30),0_22px_44px_-16px_rgba(25,35,95,0.28)]',
       ]
         .filter(Boolean)
         .join(' ')}

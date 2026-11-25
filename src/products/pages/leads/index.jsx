@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "src/core/layout/DashboardLayout";
 import { DataTable } from "src/core/DataTable";
-import { Button, Dropdown, ExportMenu, PageTabs, SoonTag, WorkingLine } from "src/core/primitives";
+import { Button, Dropdown, ExportMenu, PageTabs, SoonTag, WorkingLine, useToast } from "src/core/primitives";
 import { LEAD_PAGE_SIZES, countLeadFilters } from "src/products/leads/constants/constants.js";
 import {
   PlusIcon,
@@ -17,16 +17,26 @@ import { useAuth } from "src/core/auth/hooks/useAuth.js";
 import { SendingAsChip } from "src/core/org/components/SendingAsChip.jsx";
 import { useSendingAs } from "src/core/org/hooks/useSendingAs.js";
 import { useLeadsPage } from "src/products/leads/hooks/useLeadsPage.js";
+import { LeadActionsContext } from "src/products/leads/LeadActionsContext.js";
+import { useLeadsColumnOrder } from "src/products/leads/hooks/useLeadsColumnOrder.js";
+import { useLeadFilterCounts } from "src/products/leads/hooks/useLeadFilterCounts.js";
+import { describePageFilters } from "src/products/leads/filterChips.js";
+import { EMPTY_SNAPSHOT, isEmptySnapshot, paramsToSnapshot, withSnapshotParams } from "src/products/leads/viewSnapshot.js";
+import { deleteView, listSavedViews, loadLastUsed, rememberLastUsed, saveView } from "src/products/leads/controller/savedViews.js";
+import { QuickFilters } from "./components/QuickFilters.jsx";
+import { ActiveFilters, ActiveSummary } from "./components/ActiveFilters.jsx";
+import { SavedViews } from "./components/SavedViews.jsx";
 import { campaignsStrings } from "./../campaigns/strings.js";
 import { getKnownAccounts, setActiveAccountId } from "src/shared/orgAccount/activeAccount.js";
 import { useActiveAccount } from "src/core/org/hooks/useActiveAccount.js";
 import { useAllAccountsView } from "src/core/org/hooks/useAllAccountsView.js";
-import { isBusy } from "src/products/leads/hooks/audience.js";
-import { ArrowUpRight, PanelRight } from "lucide-react";
+import { isBusy, audienceLabel } from "src/products/leads/hooks/audience.js";
+import { ArrowUpRight, Link2, PanelRight } from "lucide-react";
 import { hubLeadColumns, hubLeadColumnsForAllAccounts, hubLeadEnrichColumns, leadRowTone } from "./components/columns.jsx";
 import { LeadDrawer } from "./components/LeadDrawer.jsx";
 import { NewAudienceModal } from "./components/NewAudienceModal.jsx";
 import { AudiencePicker } from "./components/AudiencePicker.jsx";
+import { PinnedLists } from "./components/PinnedLists.jsx";
 import { DegreeFilter } from "./components/DegreeFilter.jsx";
 import { ActivityFilter } from "./components/ActivityFilter.jsx";
 import { CompanyFilter } from './components/CompanyFilter.jsx';
@@ -60,6 +70,12 @@ function makeRowActions(openLead) {
 }
 
 export function HubLeadsPage() {
+  const { user } = useAuth();
+  const userId = user?._id || user?.id || null;
+  const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Where the filters start: a shared link's, else the ones this user last had on (see controller/savedViews.js).
+  const [initialSnapshot] = useState(() => paramsToSnapshot(searchParams) ?? loadLastUsed(userId));
   const {
     searches,
     leads,
@@ -114,6 +130,11 @@ export function HubLeadsPage() {
     selectedAreAllFirstDegree,
     enrollInSequence,
     handleLeadResolved,
+    reEnrichLead,
+    isReEnriching,
+    snapshot,
+    applySnapshot,
+    filterQuery,
 
     // Enrich tab
     activeTab,
@@ -128,9 +149,9 @@ export function HubLeadsPage() {
     queuingEnrich,
     loadEnrichLeads,
     queueEnrichment,
-  } = useLeadsPage();
+  } = useLeadsPage({ initialSnapshot });
 
-  const { user } = useAuth();
+  const { columnOrder, onColumnOrderChange } = useLeadsColumnOrder();
   const sending = useSendingAs();
   // An organization with several accounts creates the campaign at once for ALL of them; which accounts actually send is
   // chosen when it is started, and who each account can reach is decided while it runs.
@@ -144,13 +165,14 @@ export function HubLeadsPage() {
   const [activeAccountId] = useActiveAccount();
   const [allView, setAllView] = useAllAccountsView();
   const knownAccounts = getKnownAccounts().accounts;
+  // Several LinkedIn accounts: lists then say whose they are.
+  const orgAccounts = sending.isOrg ? knownAccounts : [];
   const activeName = knownAccounts.find((a) => String(a.id) === String(activeAccountId));
   // Every account's leads at once: the single Degree column and filter do not apply, "Found by" does.
   const leadColumns = allView ? hubLeadColumnsForAllAccounts(knownAccounts) : hubLeadColumns;
   // Acting as an account that has found nothing yet looks like an empty app: say so, and offer the way out.
   const hasFilters = Boolean(activeSearchId || query || (companies && companies.length) || (connectionDegree && connectionDegree.length) || activityType || countLeadFilters(leadFilters) > 0);
   const showAllHint = !allView && !loading && leads.length === 0 && !hasFilters && knownAccounts.length >= 2 && sending.isOrg;
-  const [searchParams, setSearchParams] = useSearchParams();
   const [audienceOpen, setAudienceOpen] = useState(false);
   const [newListOpen, setNewListOpen] = useState(false);
   // Bumped per open so the dialog's own name field starts empty every time.
@@ -248,9 +270,44 @@ export function HubLeadsPage() {
     </div>
   ) : null;
 
+  /* ---- Filters: live counts, "what is filtering this", saved views, and a shareable URL ---- */
+  const enrichedOnPage = leads.filter((l) => l.enrichmentStatus === "enriched").length;
+  const filterCounts = useLeadFilterCounts({ filters: filterQuery, refreshKey: enrichedOnPage });
+  const anyFilterActive = !isEmptySnapshot(snapshot);
+  const activeAudience = searches.find((s) => s._id === activeSearchId);
+  const audienceName = activeAudience ? audienceLabel(activeAudience, orgAccounts) : undefined;
+  // Cheap, and the compiler memoizes it: no manual useMemo (it could not preserve one over the account list).
+  const activeChips = describePageFilters(snapshot, {
+    audienceName,
+    set: { setQuery, setActiveSearchId, setConnectionDegree, setActivityType, setCompanies, setLeadFilters },
+  });
+  const [savedViews, setSavedViews] = useState(() => listSavedViews(userId));
+  const saveCurrentView = (name) => {
+    const { ok, views } = saveView(userId, name, snapshot);
+    setSavedViews(views);
+    if (ok) toast.success(`Saved view “${name}”`);
+    else toast.error("Could not save this view in your browser");
+  };
+  const copyViewLink = () => {
+    navigator.clipboard.writeText(window.location.href).then(
+      () => toast.success("Link copied. Anyone with access to this workspace sees the same filters."),
+      () => toast.error("Could not copy the link"),
+    );
+  };
+
+  // The URL always says what is filtered (so a reload or a shared link lands on the same list), and the filters are
+  // remembered for the next visit. Other params (like ?lead=) are left alone.
+  useEffect(() => {
+    const next = withSnapshotParams(searchParams, snapshot);
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+    rememberLastUsed(userId, snapshot);
+    // Only a change to the filters should write the URL, not every param change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapshot]);
+
   const picker = (
     <>
-      <LeadFilterMenu value={leadFilters} onChange={setLeadFilters} />
+      <LeadFilterMenu value={leadFilters} onChange={setLeadFilters} searchId={activeSearchId} />
       {!allView && <DegreeFilter value={connectionDegree} onChange={setConnectionDegree} />}
       <ActivityFilter value={activityType} onChange={setActivityType} />
       <CompanyFilter value={companies} onChange={setCompanies} searchId={activeSearchId} />
@@ -261,11 +318,15 @@ export function HubLeadsPage() {
         onRun={setFetchMoreTarget}
         onDelete={deleteSearch}
         label={t.table.listFilterLabel}
+        accounts={orgAccounts}
       />
     </>
   );
 
+  const leadActions = useMemo(() => ({ reEnrich: reEnrichLead, isReEnriching, allAccounts: allView }), [reEnrichLead, isReEnriching, allView]);
+
   return (
+    <LeadActionsContext.Provider value={leadActions}>
     <DashboardLayout
       title={t.pageTitle}
       subtitle={t.pageSubtitle}
@@ -292,7 +353,17 @@ export function HubLeadsPage() {
           </Button>
         </>
       }
-      tabs={<PageTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />}
+      tabs={(
+        <div className="flex items-center justify-between gap-4 min-w-0">
+          <PageTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
+          <PinnedLists
+            searches={searches}
+            activeSearchId={activeSearchId}
+            accounts={orgAccounts}
+            onPick={(id) => { setActiveSearchId(id); setActiveTab("all"); }}
+          />
+        </div>
+      )}
     >
       {connectBanner}
 
@@ -300,6 +371,10 @@ export function HubLeadsPage() {
         <DataTable
           className="flex-1"
           columns={leadColumns}
+          reorderable
+          resizable
+          columnOrder={columnOrder}
+          onColumnOrderChange={onColumnOrderChange}
           data={leads}
           loading={loading}
           banner={workingLine}
@@ -329,6 +404,38 @@ export function HubLeadsPage() {
             onSearch: setQuery,
             searchPlaceholder: t.table.searchPlaceholder,
             filters: picker,
+            below: (
+              <QuickFilters
+                value={leadFilters}
+                onChange={setLeadFilters}
+                counts={filterCounts}
+                trailing={
+                  <>
+                    {anyFilterActive && (
+                      <ActiveSummary
+                        total={pagination.total}
+                        loading={loading}
+                        onClearAll={() => applySnapshot(EMPTY_SNAPSHOT)}
+                        trailing={
+                          <Button size="sm" variant="ghost" leadingIcon={<Link2 size={13} strokeWidth={2} />} onClick={copyViewLink} title="Copy a link to this filtered list" aria-label="Copy link">
+                            <span className="sr-only">Copy link</span>
+                          </Button>
+                        }
+                      />
+                    )}
+                    <SavedViews
+                      views={savedViews}
+                      canSave={anyFilterActive}
+                      onApply={(v) => applySnapshot(v.snapshot)}
+                      onSave={saveCurrentView}
+                      onDelete={(id) => setSavedViews(deleteView(userId, id))}
+                    />
+                  </>
+                }
+              >
+                <ActiveFilters chips={activeChips} />
+              </QuickFilters>
+            ),
             bulkActions: (
               <>
                 <SendingAsChip />
@@ -443,6 +550,10 @@ export function HubLeadsPage() {
         <DataTable
           className="flex-1"
           columns={hubLeadEnrichColumns}
+          reorderable
+          resizable
+          columnOrder={columnOrder}
+          onColumnOrderChange={onColumnOrderChange}
           data={enrichLeads}
           loading={enrichLoading}
           emptyMessage={t.enrichTab.emptyMessage}
@@ -528,5 +639,6 @@ export function HubLeadsPage() {
         />
       )}
     </DashboardLayout>
+    </LeadActionsContext.Provider>
   );
 }

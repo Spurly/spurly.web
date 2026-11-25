@@ -24,6 +24,9 @@ export function Header({
   sticky = true,
   reorderable = false,
   onReorder,
+  resizable = false,
+  onResize,
+  onResizeReset,
 }) {
   const d = resolveDensity(density);
   const [dragKey, setDragKey] = useState(null);
@@ -135,6 +138,9 @@ export function Header({
             onDrop={handleDrop}
             onDragEnd={clearDrag}
             onKeyDown={handleKeyDown}
+            resizable={resizable}
+            onResize={onResize}
+            onResizeReset={onResizeReset}
           />
         ))}
       </tr>

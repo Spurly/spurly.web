@@ -20,6 +20,10 @@ export const LEAD_EVENTS = {
   LIST_LEADS_FAILURE: 'LEAD_LIST_LEADS_FAILURE',
   LIST_COMPANIES_SUCCESS: 'LEAD_LIST_COMPANIES_SUCCESS',
   LIST_COMPANIES_FAILURE: 'LEAD_LIST_COMPANIES_FAILURE',
+  FILTER_COUNTS_SUCCESS: 'LEAD_FILTER_COUNTS_SUCCESS',
+  FILTER_COUNTS_FAILURE: 'LEAD_FILTER_COUNTS_FAILURE',
+  FILTER_OPTIONS_SUCCESS: 'LEAD_FILTER_OPTIONS_SUCCESS',
+  FILTER_OPTIONS_FAILURE: 'LEAD_FILTER_OPTIONS_FAILURE',
   EXPORT_LEADS_SUCCESS: 'LEAD_EXPORT_LEADS_SUCCESS',
   EXPORT_LEADS_FAILURE: 'LEAD_EXPORT_LEADS_FAILURE',
   RESOLVE_PROFILE_SUCCESS: 'LEAD_RESOLVE_PROFILE_SUCCESS',
@@ -95,18 +99,86 @@ export const LAST_ACTIVITY_WINDOWS = [
   { value: 'older90', label: 'Idle 90d+' },
 ];
 
-export const EMPTY_LEAD_FILTERS = { title: '', seniority: [], jobFunction: [], location: '', lastActivity: '' };
+/** Quick chips above the table. The `value` keys are the server's (spurly.backend sourcing/service/leadFilters.js). */
+export const CONTACT_CHIPS = [
+  { value: 'hasEmail', label: 'Has email' },
+  { value: 'hasPhone', label: 'Has phone' },
+  { value: 'hasWebsite', label: 'Has website' },
+  { value: 'none', label: 'No email or phone' },
+];
+export const ENRICHMENT_CHIPS = [
+  { value: 'enriched', label: 'Enriched' },
+  { value: 'pending', label: 'Not enriched yet' },
+  { value: 'failed', label: 'Failed' },
+];
+export const STATUS_CHIPS = [
+  { value: 'new', label: 'Not contacted' },
+  { value: 'invited', label: 'Invited' },
+  { value: 'connected', label: 'Connected' },
+];
 
-/** The query params for a leadFilters object; only the filters that are set. */
+/** Time in the current role (from "In role"). The server reads roleTenure presets m6 | lt1 | y1_3 | y3plus. */
+export const ROLE_TENURE_OPTIONS = [
+  { value: 'm6', label: 'New in role (under 6 months)' },
+  { value: 'lt1', label: 'Under 1 year' },
+  { value: 'y1_3', label: '1 to 3 years' },
+  { value: 'y3plus', label: '3 years or more' },
+];
+
+/** One-click ranges for the Followers and Connections filters; the boxes under them take any min/max. */
+export const FOLLOWER_PRESETS = [
+  { label: 'Under 500', min: '', max: '499' },
+  { label: '500 to 5K', min: '500', max: '5000' },
+  { label: '5K+', min: '5000', max: '' },
+];
+/** LinkedIn reports connections up to 500 and "500+" beyond, so the top preset is open-ended at 500. */
+export const CONNECTION_PRESETS = [
+  { label: 'Under 200', min: '', max: '199' },
+  { label: '200 to 499', min: '200', max: '499' },
+  { label: '500+', min: '500', max: '' },
+];
+
+export const EMPTY_LEAD_FILTERS = {
+  title: '', seniority: [], jobFunction: [], location: '', lastActivity: '',
+  contact: [], enrichment: [], status: [],
+  followersMin: '', followersMax: '', connectionsMin: '', connectionsMax: '',
+  roleTenure: '', skills: [], schools: [], previousCompanies: [],
+};
+
+const has = (v) => Array.isArray(v) && v.length > 0;
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+/** The query params for a leadFilters object; only the filters that are set. List values for skills/schools/previous companies stay arrays (names can contain commas). */
 export function leadFilterParams(f = EMPTY_LEAD_FILTERS) {
   const out = {};
-  if (f.title?.trim()) out.title = f.title.trim();
-  if (f.seniority?.length) out.seniority = f.seniority.join(',');
-  if (f.jobFunction?.length) out.jobFunction = f.jobFunction.join(',');
-  if (f.location?.trim()) out.location = f.location.trim();
+  if (text(f.title)) out.title = text(f.title);
+  if (has(f.seniority)) out.seniority = f.seniority.join(',');
+  if (has(f.jobFunction)) out.jobFunction = f.jobFunction.join(',');
+  if (text(f.location)) out.location = text(f.location);
   if (f.lastActivity) out.lastActivity = f.lastActivity;
+  if (has(f.contact)) out.contact = f.contact.join(',');
+  if (has(f.enrichment)) out.enrichment = f.enrichment.join(',');
+  if (has(f.status)) out.status = f.status.join(',');
+  if (text(f.followersMin)) out.followersMin = text(f.followersMin);
+  if (text(f.followersMax)) out.followersMax = text(f.followersMax);
+  if (text(f.connectionsMin)) out.connectionsMin = text(f.connectionsMin);
+  if (text(f.connectionsMax)) out.connectionsMax = text(f.connectionsMax);
+  if (f.roleTenure) out.roleTenure = f.roleTenure;
+  if (has(f.skills)) out.skills = f.skills;
+  if (has(f.schools)) out.schools = f.schools;
+  if (has(f.previousCompanies)) out.previousCompanies = f.previousCompanies;
   return out;
 }
 
-/** How many of the Filter menu's filters are set (the badge on its button). */
-export const countLeadFilters = (f = EMPTY_LEAD_FILTERS) => Object.keys(leadFilterParams(f)).length;
+/** How many filters are set, counting a min/max pair as one (the badge on the Filters button). The quick chips count too. */
+export function countLeadFilters(f = EMPTY_LEAD_FILTERS) {
+  const p = leadFilterParams(f);
+  const pair = (a, b) => (a in p || b in p ? 1 : 0);
+  const rest = Object.keys(p).filter((k) => !['followersMin', 'followersMax', 'connectionsMin', 'connectionsMax'].includes(k)).length;
+  return rest + pair('followersMin', 'followersMax') + pair('connectionsMin', 'connectionsMax');
+}
+
+/** Filters that live inside the Filters menu (not the quick chips): what the menu's own badge counts. */
+export function countMenuFilters(f = EMPTY_LEAD_FILTERS) {
+  return countLeadFilters({ ...f, contact: [], enrichment: [], status: [] });
+}

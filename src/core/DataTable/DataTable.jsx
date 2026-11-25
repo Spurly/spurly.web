@@ -39,12 +39,17 @@ const SELECTION_WIDTH = 44;
  *   persistence (see useTableColumnOrder for the server-backed version). With
  *   `reorderable` but no handler the table keeps the order in local state,
  *   which is enough for a preview or a throwaway table.
+ *
+ * COLUMN RESIZING
+ *   Pass `resizable` to let the user drag a header's right edge to set the width (double-click restores the
+ *   column's declared width). Widths live in the table for the life of the mount; they are not persisted.
  */
 export function DataTable({
   columns = [],
   data = [],
   rowKey = (row) => row._id ?? row.id,
   reorderable = false,
+  resizable = false,
   columnOrder,
   onColumnOrderChange,
   density = DEFAULT_DENSITY,
@@ -75,9 +80,26 @@ export function DataTable({
   const [internalOrder, setInternalOrder] = useState(null);
   const activeOrder = columnOrder ?? internalOrder;
 
-  const orderedColumns = useMemo(
+  const reorderedColumns = useMemo(
     () => (reorderable ? applyColumnOrder(columns, activeOrder) : columns),
     [reorderable, columns, activeOrder],
+  );
+
+  /* Widths the user has dragged, by column key. Kept for the life of the mount; the column definition's own `width`
+     is the default and what double-click restores. */
+  const [widths, setWidths] = useState({});
+  const handleResize = useCallback((key, width) => setWidths((w) => ({ ...w, [key]: width })), []);
+  const handleResizeReset = useCallback(
+    (key) =>
+      setWidths((w) => {
+        const { [key]: _dropped, ...rest } = w;
+        return rest;
+      }),
+    [],
+  );
+  const orderedColumns = useMemo(
+    () => (resizable ? reorderedColumns.map((c) => (widths[c.key] ? { ...c, width: widths[c.key] } : c)) : reorderedColumns),
+    [resizable, reorderedColumns, widths],
   );
 
   const handleReorder = useCallback(
@@ -142,6 +164,7 @@ export function DataTable({
             chips={toolbar.chips}
             filters={toolbar.filters}
             actions={toolbar.actions}
+            below={toolbar.below}
           />
         </div>
       )}
@@ -195,6 +218,9 @@ export function DataTable({
             sticky={stickyHeader}
             reorderable={reorderable}
             onReorder={handleReorder}
+            resizable={resizable}
+            onResize={handleResize}
+            onResizeReset={handleResizeReset}
           />
           <Body
             data={data}

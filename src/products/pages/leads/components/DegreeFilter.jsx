@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { Popover } from 'src/core/primitives';
 import { ChevronDownIcon, CheckIcon } from 'src/core/icons';
 
 const DEGREE_OPTIONS = [
@@ -20,18 +21,6 @@ const DEGREE_OPTIONS = [
 export function DegreeFilter({ value = [], onChange, label = 'Filter by degree' }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => !ref.current?.contains(e.target) && setOpen(false);
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   const toggle = (val) => {
     onChange(value.includes(val) ? value.filter((v) => v !== val) : [...value, val]);
@@ -61,12 +50,8 @@ export function DegreeFilter({ value = [], onChange, label = 'Filter by degree' 
         <ChevronDownIcon size={12} strokeWidth={2.2} className="text-[var(--ui-neutral-400)]" />
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          aria-multiselectable="true"
-          className="absolute right-0 top-[calc(100%+6px)] z-[var(--ui-z-popover)] w-[180px] p-1.5 rounded-[var(--ui-radius-md)] border border-[var(--ui-border)] bg-[var(--ui-surface-card)] shadow-[var(--ui-shadow-popover)] sp-pop"
-        >
+      <Popover open={open} onClose={() => setOpen(false)} anchorRef={ref} placement="bottom-end" width={220} role="presentation">
+        <div role="listbox" aria-multiselectable="true" aria-label={label} className="p-1.5 overflow-y-auto">
           {DEGREE_OPTIONS.map((opt) => {
             const selected = value.includes(opt.value);
             return (
@@ -86,7 +71,7 @@ export function DegreeFilter({ value = [], onChange, label = 'Filter by degree' 
             );
           })}
         </div>
-      )}
+      </Popover>
     </div>
   );
 }

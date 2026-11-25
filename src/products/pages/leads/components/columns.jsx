@@ -3,12 +3,16 @@ import {
   ChipCell,
   CompanyCell,
   TextCell,
+  NumberCell,
   PersonCell,
   LocationCell,
   ActivityCell,
-  SoonCell,
-  soonLabel,
 } from 'src/core/DataTable';
+import { formatTenure } from 'src/products/leads/formatTenure.js';
+import { EmptyCell } from './EmptyCell.jsx';
+import { hasValue } from 'src/products/leads/emptyState.js';
+import { ExperienceCell, EducationCell, SkillsCell } from './ProfileListCells.jsx';
+import { EmailCell, PhoneCell, WebsiteCell } from './ContactCells.jsx';
 
 /** 1st / 2nd / 3rd, from the normalised degree the backend stores. */
 const DEGREE_LABEL = { 1: '1st', 2: '2nd', 3: '3rd' };
@@ -68,10 +72,8 @@ export function formatFollowers(n) {
  *   Name (+ headline under it) · Title · Company · Location · Deg ·
  *   Fit · Signal · Status · Enrichment · Last activity
  *
- * Fit and Signal are drawn but not built — no scoring pass exists yet
- * (docs/UI_REDESIGN_DEFERRED_FEATURES.md §1). They render as SOON columns
- * rather than being left out, so the screen reads as designed and nobody
- * mistakes an em dash for a score.
+ * Fit and Signal were drawn as SOON placeholders and have been removed (no scoring pass exists yet — see
+ * docs/UI_REDESIGN_DEFERRED_FEATURES.md §1); add them back when there is something real to show.
  *
  * Status is DERIVED from real fields, never guessed: a 1st-degree lead is
  * Connected; one with an invitation out is Invited; everyone else is New.
@@ -131,6 +133,7 @@ export const hubLeadColumns = [
     key: 'name',
     label: 'Name',
     width: 250,
+    locked: true, // identity column: stays at the left edge while the rest are reordered
     sortable: true,
     title: (row) => [row.name, row.headline].filter(Boolean).join(' — '),
     render: (value, row) => (
@@ -144,7 +147,7 @@ export const hubLeadColumns = [
     title: (row) => row.currentTitle,
     // Blank until the lead's full profile has been resolved (open the
     // drawer, or enrich) — correctly empty, not broken.
-    render: (value) => <TextCell value={value || null} tone="primary" />,
+    render: (value, row) => (hasValue(row, 'currentTitle') ? <TextCell value={value} tone="primary" /> : <EmptyCell row={row} field="currentTitle" />),
   },
   {
     key: 'companyName',
@@ -152,14 +155,34 @@ export const hubLeadColumns = [
     width: 180,
     sortable: true,
     title: (row) => row.companyName,
-    render: (value) => <CompanyCell value={value || null} />,
+    render: (value, row) => (hasValue(row, 'companyName') ? <CompanyCell value={value} /> : <EmptyCell row={row} field="companyName" />),
   },
   {
     key: 'location',
     label: 'Location',
     width: 200,
     sortable: true,
-    render: (value) => <LocationCell value={value} flag />,
+    render: (value, row) => (hasValue(row, 'location') ? <LocationCell value={value} flag /> : <EmptyCell row={row} field="location" />),
+  },
+  // Contact details: the cell reads the whole row (it needs degree and enrichment state to explain an empty one), so
+  // the column keys are the lead's own arrays but render ignores the value.
+  {
+    key: 'emails',
+    label: 'Email',
+    width: 240,
+    render: (_v, row) => <EmailCell row={row} />,
+  },
+  {
+    key: 'phones',
+    label: 'Phone',
+    width: 210,
+    render: (_v, row) => <PhoneCell row={row} />,
+  },
+  {
+    key: 'websites',
+    label: 'Website',
+    width: 220,
+    render: (_v, row) => <WebsiteCell row={row} />,
   },
   {
     key: 'connectionDegree',
@@ -171,16 +194,47 @@ export const hubLeadColumns = [
     ),
   },
   {
-    key: 'fitScore',
-    label: soonLabel('Fit'),
-    width: 118,
-    render: () => <SoonCell meter />,
+    key: 'followersCount',
+    label: 'Followers',
+    width: 110,
+    align: 'right',
+    sortable: true,
+    // A bucket ("21K"), not a count — see formatFollowers.
+    render: (value, row) => (hasValue(row, 'followersCount') ? <NumberCell mono value={value} format={formatFollowers} /> : <EmptyCell row={row} field="followersCount" />),
   },
   {
-    key: 'fitReason',
-    label: soonLabel('Signal'),
-    width: 168,
-    render: () => <SoonCell />,
+    key: 'connectionsCount',
+    label: 'Connections',
+    width: 124,
+    align: 'right',
+    // Only on an enriched lead — blank otherwise.
+    render: (value, row) => (hasValue(row, 'connectionsCount') ? <NumberCell mono value={value} /> : <EmptyCell row={row} field="connectionsCount" />),
+  },
+  {
+    key: 'roleStartedAt',
+    label: 'In role',
+    width: 100,
+    align: 'right',
+    title: (row) => (row.roleStartedAt ? `Since ${new Date(row.roleStartedAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}` : ''),
+    render: (value, row) => (hasValue(row, 'roleStartedAt') && formatTenure(value) ? <NumberCell mono value={formatTenure(value)} /> : <EmptyCell row={row} field="roleStartedAt" />),
+  },
+  {
+    key: 'experience',
+    label: 'Experience',
+    width: 270,
+    render: (value, row) => (hasValue(row, 'experience') ? <ExperienceCell value={value} /> : <EmptyCell row={row} field="experience" />),
+  },
+  {
+    key: 'education',
+    label: 'Education',
+    width: 270,
+    render: (value, row) => (hasValue(row, 'education') ? <EducationCell value={value} /> : <EmptyCell row={row} field="education" />),
+  },
+  {
+    key: 'skills',
+    label: 'Skills',
+    width: 230,
+    render: (value, row) => (hasValue(row, 'skills') ? <SkillsCell value={value} /> : <EmptyCell row={row} field="skills" />),
   },
   {
     key: 'leadStatus',

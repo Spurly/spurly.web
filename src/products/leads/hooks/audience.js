@@ -52,3 +52,20 @@ export function describeSearch(search) {
   if (f.advanced_keywords?.title) parts.push(`title: ${f.advanced_keywords.title}`);
   return parts.length > 0 ? parts.join(' · ') : 'Structured search';
 }
+
+/**
+ * Whose audience this is, in an organization with several LinkedIn accounts ('' for anyone else). Followers and Connections
+ * lists exist once per account and read the same, so without the owner you cannot tell them apart.
+ */
+export function audienceOwner(search, accounts = []) {
+  if (!search?.orgAccountId || accounts.length < 2) return '';
+  const a = accounts.find((x) => String(x.id) === String(search.orgAccountId));
+  return a ? a.name || a.publicIdentifier || '' : '';
+}
+
+/** An audience's name, with its owning account when there are several ("Your LinkedIn connections · Asha Rao"). */
+export function audienceLabel(search, accounts = []) {
+  const base = search?.name || 'Untitled audience';
+  const owner = audienceOwner(search, accounts);
+  return owner && !base.includes(owner) ? `${base} · ${owner}` : base;
+}

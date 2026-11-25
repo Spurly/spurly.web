@@ -18,6 +18,7 @@ export function TableToolbar({
   chips = null,
   filters = null,
   actions = null,
+  below = null,
 }) {
   const [localSearch, setLocalSearch] = useState(searchValue || '');
 
@@ -41,9 +42,10 @@ export function TableToolbar({
   }, [localSearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const right = filters || actions;
-  if (!onSearch && !chips && !right) return null;
+  if (!onSearch && !chips && !right && !below) return null;
 
   return (
+    <>
     <div className="flex items-center gap-2 min-h-[var(--ui-band)] px-[var(--ui-card-x)] border-b border-[var(--ui-neutral-150)] bg-[var(--ui-surface-card)]">
       {onSearch && (
         <Input
@@ -64,5 +66,8 @@ export function TableToolbar({
         </div>
       )}
     </div>
+    {/* Extra full-width rows under the band (quick filters, active filters): owned by the page. */}
+    {below}
+    </>
   );
 }

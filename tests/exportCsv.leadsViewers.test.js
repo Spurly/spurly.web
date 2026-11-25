@@ -27,7 +27,7 @@ describe('buildLeadsCsv', () => {
   it('has a readable header and one row per lead, with real dates and the link', () => {
     const rows = parse(buildLeadsCsv([lead()]));
     expect(rows[0].split(',')).toHaveLength(LEAD_EXPORT_COLUMNS.length);
-    expect(rows[1]).toBe('Jane Doe,Head of Sales,Acme,Delhi,"Head of Sales, Acme",2nd,Invited,2026-10-02 09:30,,,2026-10-01 08:00,Enriched,3000,Yes,https://www.linkedin.com/in/jane');
+    expect(rows[1]).toBe('Jane Doe,Head of Sales,Acme,Delhi,"Head of Sales, Acme",2nd,Invited,2026-10-02 09:30,,,2026-10-01 08:00,Enriched,3000,,,,,,,,,,Yes,https://www.linkedin.com/in/jane');
   });
 
   it('status follows the table rule: 1st degree is Connected, an invite out is Invited, else New', () => {
@@ -39,7 +39,7 @@ describe('buildLeadsCsv', () => {
 
   it('unresolved fields are blank, not "undefined" or 0', () => {
     const row = parse(buildLeadsCsv([{ name: 'No Info' }]))[1];
-    expect(row).toBe('No Info,,,,,,New,,,,,,,,');
+    expect(row).toBe('No Info,,,,,,New,,,,,,,,,,,,,,,,,');
   });
 
   it('text starting with a formula character is defused', () => {

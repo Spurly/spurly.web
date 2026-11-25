@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Search, X, Building2 } from 'lucide-react';
 import { ChevronDownIcon, CheckIcon } from 'src/core/icons';
-import { Button, Input } from 'src/core/primitives';
+import { Button, Input, Popover } from 'src/core/primitives';
 import { CompanyCell } from 'src/core/DataTable';
 import { useCompanyOptions } from 'src/products/leads/hooks/useCompanyOptions.js';
 
@@ -25,20 +25,6 @@ export function CompanyFilter({ value = [], onChange, searchId }) {
   const listRef = useRef(null);
   const searchRef = useRef(null);
   const { query, setQuery, items, hasMore, loading, error, loadMore } = useCompanyOptions({ enabled: open, searchId });
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => !ref.current?.contains(e.target) && setOpen(false);
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    const t = setTimeout(() => searchRef.current?.focus(), 0);
-    return () => {
-      clearTimeout(t);
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   // A short first page can leave nothing to scroll — keep loading until the
   // list overflows or the server says there is nothing more.
@@ -114,9 +100,8 @@ export function CompanyFilter({ value = [], onChange, searchId }) {
         <span className="max-w-[160px] truncate">{summary}</span>
       </Button>
 
-      {open && (
-        <div className="absolute right-0 top-[calc(100%+6px)] z-[var(--ui-z-popover)] w-[300px] rounded-[var(--ui-radius-md)] border border-[var(--ui-border)] bg-[var(--ui-surface-card)] shadow-[var(--ui-shadow-popover)] sp-pop flex flex-col">
-          <div className="p-2 border-b border-[var(--ui-border-hairline)]">
+      <Popover open={open} onClose={() => setOpen(false)} anchorRef={ref} placement="bottom-end" width={380} maxHeight={520} initialFocusRef={searchRef} ariaLabel="Filter by company">
+          <div className="shrink-0 p-2 border-b border-[var(--ui-border-hairline)]">
             <Input
               ref={searchRef}
               size="sm"
@@ -135,7 +120,7 @@ export function CompanyFilter({ value = [], onChange, searchId }) {
             aria-multiselectable="true"
             aria-busy={loading}
             onScroll={onScroll}
-            className="max-h-[320px] overflow-y-auto p-1.5"
+            className="min-h-0 flex-1 max-h-[380px] overflow-y-auto overscroll-contain p-1.5"
           >
             {pinned.length > 0 && (
               <>
@@ -169,15 +154,14 @@ export function CompanyFilter({ value = [], onChange, searchId }) {
           </div>
 
           {value.length > 0 && (
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2 border-t border-[var(--ui-border-hairline)]">
+            <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 border-t border-[var(--ui-border-hairline)]">
               <span className="text-[length:var(--ui-t-meta)] text-[var(--ui-text-tertiary)]">{value.length} selected</span>
               <Button size="sm" variant="ghost" leadingIcon={<X size={12} />} onClick={() => onChange([])}>
                 Clear
               </Button>
             </div>
           )}
-        </div>
-      )}
+      </Popover>
     </div>
   );
 }

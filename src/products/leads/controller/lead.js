@@ -75,6 +75,26 @@ async function listLeadCompanies(eventEmitter, params) {
   }
 }
 
+/** The numbers beside the filter chips. Emits { total, contact, enrichment, status }. */
+async function getLeadFilterCounts(eventEmitter, params) {
+  try {
+    const data = await hubSourcingGateway.getLeadFilterCounts(params);
+    eventEmitter.emit(LEAD_EVENTS.FILTER_COUNTS_SUCCESS, data);
+  } catch (error) {
+    eventEmitter.emit(LEAD_EVENTS.FILTER_COUNTS_FAILURE, error);
+  }
+}
+
+/** Options for the Skills / School / Previous company filters. Emits { options: [{ value, count }] }. */
+async function listLeadFilterOptions(eventEmitter, params) {
+  try {
+    const data = await hubSourcingGateway.listLeadFilterOptions(params);
+    eventEmitter.emit(LEAD_EVENTS.FILTER_OPTIONS_SUCCESS, data);
+  } catch (error) {
+    eventEmitter.emit(LEAD_EVENTS.FILTER_OPTIONS_FAILURE, error);
+  }
+}
+
 /**
  * Bulk export: every lead matching the current audience and filters, across all
  * pages (200 a request, a few at a time), up to EXPORT_MAX_ROWS. Stored data, no
@@ -169,6 +189,8 @@ const leadController = {
   listLeads,
   exportLeads,
   resolveProfile,
+  getLeadFilterCounts,
+  listLeadFilterOptions,
   withdrawInvitation,
   createList,
   addLeadsToAudience,

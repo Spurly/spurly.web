@@ -156,8 +156,9 @@ async function deleteSearch(id, { deleteLeads = false } = {}) {
  * table is paginated, so filtering only what's already loaded would miss
  * matches on other pages.
  */
-async function listLeads({ searchId, q, enrichmentStatus, connectionDegree, activityType, companies, title, seniority, jobFunction, location, lastActivity, page = 1, limit = 50 } = {}) {
-  const params = { page, limit };
+/** The query params for a set of Leads filters. Shared by the list and by the chip counts, so both are asked the same question. */
+function leadListParams({ searchId, q, enrichmentStatus, connectionDegree, activityType, companies, title, seniority, jobFunction, location, lastActivity, contact, enrichment, status, followersMin, followersMax, connectionsMin, connectionsMax, roleTenure, skills, schools, previousCompanies } = {}) {
+  const params = {};
   // Exact company names, sent as companies[]=… (names can contain commas).
   if (Array.isArray(companies) && companies.length > 0) params.companies = companies;
   if (searchId) params.searchId = searchId;
@@ -172,6 +173,23 @@ async function listLeads({ searchId, q, enrichmentStatus, connectionDegree, acti
   if (jobFunction) params.jobFunction = jobFunction;
   if (location) params.location = location;
   if (lastActivity) params.lastActivity = lastActivity;
+  // The quick chips (contact info, enrichment, status), ranges, time in role, and exact-value lists.
+  if (contact) params.contact = contact;
+  if (enrichment) params.enrichment = enrichment;
+  if (status) params.status = status;
+  if (followersMin) params.followersMin = followersMin;
+  if (followersMax) params.followersMax = followersMax;
+  if (connectionsMin) params.connectionsMin = connectionsMin;
+  if (connectionsMax) params.connectionsMax = connectionsMax;
+  if (roleTenure) params.roleTenure = roleTenure;
+  if (Array.isArray(skills) && skills.length > 0) params.skills = skills;
+  if (Array.isArray(schools) && schools.length > 0) params.schools = schools;
+  if (Array.isArray(previousCompanies) && previousCompanies.length > 0) params.previousCompanies = previousCompanies;
+  return params;
+}
+
+async function listLeads({ searchId, q, enrichmentStatus, connectionDegree, activityType, companies, title, seniority, jobFunction, location, lastActivity, contact, enrichment, status, followersMin, followersMax, connectionsMin, connectionsMax, roleTenure, skills, schools, previousCompanies, page = 1, limit = 50 } = {}) {
+  const params = { ...leadListParams({ searchId, q, enrichmentStatus, connectionDegree, activityType, companies, title, seniority, jobFunction, location, lastActivity, contact, enrichment, status, followersMin, followersMax, connectionsMin, connectionsMax, roleTenure, skills, schools, previousCompanies }), page, limit };
   const res = await apiGateway.get('/hub/leads', { params });
   const data = res.data?.data ?? { leads: [], pagination: { page: 1, limit, total: 0 } };
   rememberLeadAccounts(data.leads ?? []);
@@ -189,6 +207,24 @@ async function listLeadCompanies({ searchId, q, page = 1, limit = 30 } = {}) {
   if (q && q.trim()) params.q = q.trim();
   const res = await apiGateway.get('/hub/lead-companies', { params });
   return res.data?.data ?? { companies: [], page, hasMore: false };
+}
+
+/**
+ * GET /hub/leads/filter-counts — the numbers beside the filter chips, over the current audience (not the other filters).
+ * Returns { total, contact: {…}, enrichment: {…}, status: {…} | null }.
+ */
+async function getLeadFilterCounts(filters = {}) {
+  const res = await apiGateway.get('/hub/leads/filter-counts', { params: leadListParams(filters) });
+  return res.data?.data ?? null;
+}
+
+/** GET /hub/leads/filter-options — the values that exist for Skills / School / Previous company, with lead counts. */
+async function listLeadFilterOptions({ field, q, searchId, limit = 30 } = {}) {
+  const params = { field, limit };
+  if (searchId) params.searchId = searchId;
+  if (q && q.trim()) params.q = q.trim();
+  const res = await apiGateway.get('/hub/leads/filter-options', { params });
+  return res.data?.data ?? { options: [] };
 }
 
 /**
@@ -230,6 +266,8 @@ const hubSourcingGateway = {
   listLeads,
   listLeadCompanies,
   resolveProfile,
+  getLeadFilterCounts,
+  listLeadFilterOptions,
   withdrawInvitation,
   createList,
   addLeadsToAudience,

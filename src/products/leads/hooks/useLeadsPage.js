@@ -12,6 +12,7 @@ import sequenceController from 'src/products/sequences/controller/sequence.js';
 import { SEQUENCE_EVENTS } from 'src/products/sequences/constants/constants.js';
 import { isBusy } from './audience.js';
 import { PAGE_SIZE, POLL_MS, LEAD_EVENTS, EMPTY_LEAD_FILTERS, leadFilterParams } from '../constants/constants.js';
+import { normalizeSnapshot } from '../viewSnapshot.js';
 import { buildLeadsCsv, leadsExportFilename } from '../exportCsv.js';
 import { downloadFile } from 'src/shared/utils/csvExport.js';
 
@@ -32,26 +33,27 @@ import { downloadFile } from 'src/shared/utils/csvExport.js';
  * supported real request cancellation; the signal only ever gated which
  * response's setState calls survived.
  */
-export function useLeadsPage() {
+export function useLeadsPage({ initialSnapshot = null } = {}) {
+  const init = initialSnapshot ? normalizeSnapshot(initialSnapshot) : null;
   const [searches, setSearches] = useState([]);
   const [leads, setLeads] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: PAGE_SIZE, total: 0 });
-  const [activeSearchId, setActiveSearchId] = useState(null);
-  const [query, setQuery] = useState('');
+  const [activeSearchId, setActiveSearchId] = useState(init?.searchId ?? null);
+  const [query, setQuery] = useState(init?.q ?? '');
   // Degree-of-connection filter (the table's Degree control) — an array
   // of numbers (1/2/3), sent to the server as a comma-separated list.
   // Server-side like every other filter here: the table is paginated, so
   // filtering only the page already in memory would silently hide matches
   // sitting on other pages.
-  const [connectionDegree, setConnectionDegree] = useState([]);
+  const [connectionDegree, setConnectionDegree] = useState(init?.degree ?? []);
   // "Last activity" type filter — an array of 'invite' / 'message', sent
   // comma-separated. Server-side for the same pagination reason as above.
-  const [activityType, setActivityType] = useState([]);
+  const [activityType, setActivityType] = useState(init?.activity ?? []);
   // Company filter — exact company names (the Company dropdown, which pages
   // its options from GET /hub/lead-companies). Server-side like the rest.
-  const [companies, setCompanies] = useState([]);
+  const [companies, setCompanies] = useState(init?.companies ?? []);
   // The Filter menu: Title (synonym-aware), Seniority, Function, Location and a Last-activity window. Server-side, same reason.
-  const [leadFilters, setLeadFilters] = useState(EMPTY_LEAD_FILTERS);
+  const [leadFilters, setLeadFilters] = useState(init?.filters ?? EMPTY_LEAD_FILTERS);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   // Rows per page on the All leads table (50 / 75 / 100). The server takes it as `limit`.
@@ -137,6 +139,22 @@ export function useLeadsPage() {
     });
     leadController.listSearches(callEmitter);
   }, [toast]);
+
+  /** Everything narrowing the table right now, as one value: what the URL, saved views and the "last used" memory store. */
+  const snapshot = useMemo(
+    () => ({ q: query, searchId: activeSearchId, degree: connectionDegree, activity: activityType, companies, filters: leadFilters }),
+    [query, activeSearchId, connectionDegree, activityType, companies, leadFilters],
+  );
+  /** Put a whole view on at once (a saved view, or Clear all with an empty one). */
+  const applySnapshot = useCallback((next) => {
+    const s = normalizeSnapshot(next);
+    setQuery(s.q);
+    setActiveSearchId(s.searchId);
+    setConnectionDegree(s.degree);
+    setActivityType(s.activity);
+    setCompanies(s.companies);
+    setLeadFilters(s.filters);
+  }, []);
 
   /** The audience filter, search box, degree and activity filters the table is showing right now. */
   const currentFilters = useCallback(() => ({
@@ -730,6 +748,39 @@ export function useLeadsPage() {
   }, []);
 
   /**
+   * Read one lead's LinkedIn profile again (the deliberate `force` re-resolve). Used by the drawer's button and the
+   * "Not a connection" / "Not loaded" popovers in the table. Costs one lookup from the same daily allowance bulk and
+   * automatic enrichment use, so it never runs by itself. The response folds back into every list and the open drawer.
+   */
+  const [reEnrichingIds, setReEnrichingIds] = useState(() => new Set());
+  const reEnrichLead = useCallback((lead) => {
+    const id = lead?._id;
+    if (!id) return;
+    let alreadyRunning = false;
+    setReEnrichingIds((prev) => {
+      if (prev.has(id)) { alreadyRunning = true; return prev; }
+      return new Set(prev).add(id);
+    });
+    if (alreadyRunning) return;
+    const done = () => {
+      if (!mountedRef.current) return;
+      setReEnrichingIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    };
+    const callEmitter = new EventEmitter();
+    callEmitter.once(LEAD_EVENTS.RESOLVE_PROFILE_SUCCESS, (updated) => {
+      if (mountedRef.current && updated) handleLeadResolved(updated);
+      done();
+      toast.success(`${lead.name || 'Lead'} enriched again`);
+    });
+    callEmitter.once(LEAD_EVENTS.RESOLVE_PROFILE_FAILURE, (error) => {
+      done();
+      toast.error(getToastError(error, 'Could not enrich this lead again'));
+    });
+    leadController.resolveProfile(callEmitter, id, { force: true });
+  }, [handleLeadResolved, toast]);
+  const isReEnriching = useCallback((id) => reEnrichingIds.has(id), [reEnrichingIds]);
+
+  /**
    * Create a named enrichment campaign from the Enrich tab's current
    * selection and land on its detail page — the same "instant action, land
    * on result" shape as createCampaign above, and the same
@@ -827,6 +878,9 @@ export function useLeadsPage() {
     setCompanies,
     leadFilters,
     setLeadFilters,
+    snapshot,
+    applySnapshot,
+    filterQuery: currentFilters(),
     loading,
     exporting,
     exportLeads,
@@ -865,6 +919,8 @@ export function useLeadsPage() {
     createPoolCampaign,
     poolCreateError,
     handleLeadResolved,
+    reEnrichLead,
+    isReEnriching,
 
     // Enrich tab
     activeTab,

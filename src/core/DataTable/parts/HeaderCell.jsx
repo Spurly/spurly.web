@@ -15,6 +15,9 @@ const JUSTIFY = { left: 'justify-start', center: 'justify-center', right: 'justi
  * v3 (Blue identity): mono micro-caps. "Readings in mono" — a column header
  * set in the mono face can never be mistaken for data (spurlyDESIGN.md).
  */
+export const MIN_COL_WIDTH = 60;
+export const MAX_COL_WIDTH = 640;
+
 const LABEL =
   'text-[length:var(--ui-t-micro)] font-medium';
 
@@ -44,6 +47,9 @@ export function HeaderCell({
   onDrop,
   onDragEnd,
   onKeyDown,
+  resizable = false,
+  onResize,
+  onResizeReset,
 }) {
   const d = resolveDensity(density);
   const active = sort.key === column.key;
@@ -56,6 +62,24 @@ export function HeaderCell({
         ? 'ascending'
         : 'descending'
       : 'none';
+
+  /* Drag the right edge to set the width. Pointer events on `window` (not the handle) so a fast drag that outruns the
+     6px handle keeps tracking. preventDefault stops the <th>'s own drag-to-reorder from starting under the pointer. */
+  const startResize = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startWidth = event.currentTarget.parentElement.getBoundingClientRect().width;
+    const move = (e) => {
+      onResize?.(column.key, Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, Math.round(startWidth + e.clientX - startX))));
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+  };
 
   return (
     <th
@@ -99,6 +123,20 @@ export function HeaderCell({
         </button>
       ) : (
         <span className={`inline-flex items-center ${LABEL} text-[var(--ui-text-quaternary)]`}>{column.label}</span>
+      )}
+
+      {resizable && column.resizable !== false && (
+        <span
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={`Resize ${typeof column.label === 'string' ? column.label : column.key} column`}
+          title="Drag to resize, double-click to reset"
+          draggable={false}
+          onPointerDown={startResize}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={() => onResizeReset?.(column.key)}
+          className="absolute top-0 right-0 bottom-0 w-[6px] z-10 cursor-col-resize select-none touch-none hover:bg-[var(--ui-accent-fg)] hover:opacity-40"
+        />
       )}
 
       {dropEdge && (

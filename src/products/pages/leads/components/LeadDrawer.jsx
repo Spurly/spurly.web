@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Briefcase, GraduationCap, Users, UserX } from 'lucide-react';
-import { Avatar, Badge, Button, Drawer, Skeleton, SoonTag } from 'src/core/primitives';
+import { Briefcase, GraduationCap, RefreshCw, Users, UserX } from 'lucide-react';
+import { Avatar, Badge, Button, Drawer, Skeleton, SoonTag, useToast } from 'src/core/primitives';
+import { getToastError } from 'src/shared/utils/apiError';
 import { LinkedInIcon, SparkIcon } from 'src/core/icons';
 import { absoluteTime } from 'src/shared/utils/outreach';
 import { leadStatus, formatFollowers } from './columns.jsx';
@@ -233,6 +234,8 @@ export function LeadDrawer({ lead, onClose, onResolved }) {
   const [error, setError] = useState(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawError, setWithdrawError] = useState(null);
+  const [reEnriching, setReEnriching] = useState(false);
+  const toast = useToast();
 
   /* Guards a resolve response arriving after the drawer moved to a different
      lead (fast row-clicking) or closed — the same pattern the Contacts page
@@ -301,6 +304,29 @@ export function LeadDrawer({ lead, onClose, onResolved }) {
     leadController.withdrawInvitation(callEmitter, lead._id);
   };
 
+  /* Re-read this lead's LinkedIn profile on purpose (`force`). Opening the drawer never does this — it only reads what is
+     stored — so a lead whose contact details were missing (not a connection yet, enriched before they were saved)
+     can be refreshed here. One lookup from the daily allowance, said on the button's title. */
+  const handleReEnrich = () => {
+    if (reEnriching || resolving) return;
+    setReEnriching(true);
+    const callEmitter = new EventEmitter();
+    callEmitter.once(LEAD_EVENTS.RESOLVE_PROFILE_SUCCESS, (updated) => {
+      if (updated) {
+        setResolved(updated);
+        onResolved?.(updated);
+      }
+      setError(null);
+      setReEnriching(false);
+      toast.success(`${lead.name || 'Lead'} enriched again`);
+    });
+    callEmitter.once(LEAD_EVENTS.RESOLVE_PROFILE_FAILURE, (err) => {
+      setReEnriching(false);
+      toast.error(getToastError(err, 'Could not enrich this lead again'));
+    });
+    leadController.resolveProfile(callEmitter, lead._id, { force: true });
+  };
+
   if (!lead) return null;
 
   const status = leadStatus(resolved || lead);
@@ -353,6 +379,16 @@ export function LeadDrawer({ lead, onClose, onResolved }) {
             <LinkedInIcon size={13} />
             View on LinkedIn
           </a>
+          <Button
+            variant="secondary"
+            leadingIcon={<RefreshCw size={13} strokeWidth={2} />}
+            loading={reEnriching}
+            disabled={resolving}
+            onClick={handleReEnrich}
+            title="Read this profile from LinkedIn again. Uses one lookup from your daily allowance."
+          >
+            {resolved?.enrichmentStatus === 'enriched' ? 'Re-enrich' : 'Enrich'}
+          </Button>
           {lead.isPremium && <Badge tone="accent">Premium</Badge>}
         </div>
 

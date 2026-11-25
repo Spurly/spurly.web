@@ -19,23 +19,35 @@ import { useCallback, useLayoutEffect, useState } from 'react';
  * Returns viewport coordinates for a `position: fixed` element.
  */
 
+/** Room (px) on the preferred side that is enough to stay there, for fitHeight panels. */
+const COMFORTABLE_ROOM = 240;
+
 const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 
-function computeCoords(anchor, floating, placement, offset) {
+/** 'bottom-end' → { side: 'bottom', align: 'end' }. A bare side centres, as before. */
+function parsePlacement(placement) {
+  const [side, align = 'center'] = String(placement).split('-');
+  return { side, align };
+}
+
+function computeCoords(anchor, floating, placement, offset, align = 'center') {
   const centreX = anchor.left + anchor.width / 2 - floating.width / 2;
   const centreY = anchor.top + anchor.height / 2 - floating.height / 2;
+  // Vertical placements align along x; horizontal ones along y.
+  const alignX = align === 'start' ? anchor.left : align === 'end' ? anchor.right - floating.width : centreX;
+  const alignY = align === 'start' ? anchor.top : align === 'end' ? anchor.bottom - floating.height : centreY;
 
   switch (placement) {
     case 'top':
-      return { x: centreX, y: anchor.top - floating.height - offset };
+      return { x: alignX, y: anchor.top - floating.height - offset };
     case 'bottom':
-      return { x: centreX, y: anchor.bottom + offset };
+      return { x: alignX, y: anchor.bottom + offset };
     case 'left':
-      return { x: anchor.left - floating.width - offset, y: centreY };
+      return { x: anchor.left - floating.width - offset, y: alignY };
     case 'right':
-      return { x: anchor.right + offset, y: centreY };
+      return { x: anchor.right + offset, y: alignY };
     default:
-      return { x: centreX, y: anchor.bottom + offset };
+      return { x: alignX, y: anchor.bottom + offset };
   }
 }
 
@@ -70,8 +82,15 @@ export function usePopperPosition({
   offset = 6,
   padding = 8,
   open = false,
+  /* Panels (filters, pickers) that can be taller than the room on either side: pick the side with
+     the room, report it as `maxHeight`, and let the panel scroll inside itself. The caller applies
+     maxHeight; nothing is ever pushed over its own trigger or off-screen. Vertical placements only. */
+  fitHeight = false,
+  /* Optional element whose left/right edges the floating element must stay between (the page's content area),
+     instead of only the viewport's. Horizontal clamp only. */
+  boundaryRef = null,
 }) {
-  const [position, setPosition] = useState({ x: 0, y: 0, placement, ready: false });
+  const [position, setPosition] = useState({ x: 0, y: 0, placement, maxHeight: null, ready: false });
 
   const update = useCallback(() => {
     const anchorEl = anchorRef?.current;
@@ -84,15 +103,42 @@ export function usePopperPosition({
       height: floatingEl.offsetHeight,
     };
 
-    let active = placement;
-    let coords = computeCoords(anchor, floating, active, offset);
+    const { side, align } = parsePlacement(placement);
+
+    if (fitHeight && (side === 'bottom' || side === 'top')) {
+      const vh = window.innerHeight;
+      const below = Math.max(0, vh - anchor.bottom - offset - padding);
+      const above = Math.max(0, anchor.top - offset - padding);
+      const preferred = side === 'bottom' ? below : above;
+      const other = side === 'bottom' ? above : below;
+      /* Stay on the preferred side when it has comfortable room (or at least as much as the other side); otherwise
+         flip. Judged on the room alone, not on the panel's current height: a list measured before its results load
+         is a few px tall and "fits" anywhere, then gets capped to that sliver and never re-checks. */
+      const active = preferred >= COMFORTABLE_ROOM || preferred >= other ? side : OPPOSITE[side];
+      const room = active === 'bottom' ? below : above;
+      const height = Math.min(floating.height, room);
+      let coords = computeCoords(anchor, { ...floating, height }, active, offset, align);
+      coords = clamp(coords, floating, padding, 'x');
+      const boundaryEl = boundaryRef ? boundaryRef.current : null;
+      if (boundaryEl) {
+        const bound = boundaryEl.getBoundingClientRect();
+        // Right edge first, then left, so a panel wider than the boundary still starts at its left edge.
+        coords.x = Math.min(coords.x, bound.right - floating.width);
+        coords.x = Math.max(coords.x, bound.left);
+      }
+      setPosition({ x: Math.round(coords.x), y: Math.round(coords.y), placement: active, maxHeight: Math.floor(room), ready: true });
+      return;
+    }
+
+    let active = side;
+    let coords = computeCoords(anchor, floating, active, offset, align);
 
     /* 1. Flip to the opposite side if the preferred one overflows, but only if
           the flipped side is actually better — otherwise we'd trade one
           overflow for another. */
     if (overflows(coords, floating, padding)) {
       const flipped = OPPOSITE[active] || active;
-      const flippedCoords = computeCoords(anchor, floating, flipped, offset);
+      const flippedCoords = computeCoords(anchor, floating, flipped, offset, align);
       if (!overflows(flippedCoords, floating, padding)) {
         active = flipped;
         coords = flippedCoords;
@@ -113,8 +159,8 @@ export function usePopperPosition({
     const mainAxis = crossAxis === 'x' ? 'y' : 'x';
     coords = clamp(coords, floating, padding, mainAxis);
 
-    setPosition({ x: Math.round(coords.x), y: Math.round(coords.y), placement: active, ready: true });
-  }, [anchorRef, floatingRef, placement, offset, padding]);
+    setPosition({ x: Math.round(coords.x), y: Math.round(coords.y), placement: active, maxHeight: null, ready: true });
+  }, [anchorRef, floatingRef, placement, offset, padding, fitHeight, boundaryRef]);
 
   useLayoutEffect(() => {
     /* No reset on close: the floating element unmounts, so clearing `ready`

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronDownIcon, CheckIcon, TrashIcon } from 'src/core/icons';
-import { Badge, IconButton } from 'src/core/primitives';
+import { Badge, IconButton, Popover } from 'src/core/primitives';
 import { RotateCw } from 'lucide-react';
-import { isBusy, describeSearch } from 'src/products/leads/hooks/audience.js';
+import { isBusy, describeSearch, audienceLabel } from 'src/products/leads/hooks/audience.js';
 import { StoppedShortNotice } from './AudienceList.jsx';
 
 const STATUS_VIEW = {
@@ -31,22 +31,10 @@ const canFetchMore = (s) => s.canFetchMore ?? (s.mode === 'url' || s.mode === 's
  * bottom dock is gone: its import status, its count, re-run and remove — the
  * same `runSearch` / `deleteSearch` the dock's list used.
  */
-export function AudiencePicker({ searches, activeSearchId, onChange, onRun, onDelete, label = 'Filter by list' }) {
+export function AudiencePicker({ searches, activeSearchId, onChange, onRun, onDelete, label = 'Filter by list', accounts = [] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const active = searches.find((s) => s._id === activeSearchId) ?? null;
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => !ref.current?.contains(e.target) && setOpen(false);
-    const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   const pick = (id) => {
     onChange(id);
@@ -69,15 +57,12 @@ export function AudiencePicker({ searches, activeSearchId, onChange, onRun, onDe
         className="inline-flex items-center gap-[7px] h-[var(--ui-ctl-h)] px-2.5 rounded-[var(--ui-radius-sm)] border border-[var(--ui-border)] bg-[var(--ui-surface-card)] text-[length:var(--ui-t-label)] text-[var(--ui-text-body)] whitespace-nowrap transition-[border-color,box-shadow] duration-[var(--ui-dur-fast)] hover:border-[var(--ui-accent-border)] hover:shadow-[var(--ui-hover-ring)] focus:outline-none focus-visible:shadow-[var(--ui-focus-ring)]"
       >
         <span className="text-[var(--ui-text-quaternary)]">List</span>
-        <span className="max-w-[180px] truncate">{active ? active.name || 'Untitled audience' : 'All people'}</span>
+        <span className="max-w-[180px] truncate">{active ? audienceLabel(active, accounts) : 'All people'}</span>
         <ChevronDownIcon size={12} strokeWidth={2.2} className="text-[var(--ui-neutral-400)]" />
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          className="absolute right-0 top-[calc(100%+6px)] z-[var(--ui-z-popover)] w-[360px] max-h-[420px] overflow-y-auto p-1.5 rounded-[var(--ui-radius-md)] border border-[var(--ui-border)] bg-[var(--ui-surface-card)] shadow-[var(--ui-shadow-popover)] sp-pop"
-        >
+      <Popover open={open} onClose={() => setOpen(false)} anchorRef={ref} placement="bottom-end" width={420} maxHeight={480} role="presentation">
+        <div role="listbox" aria-label={label} className="min-h-0 overflow-y-auto overscroll-contain p-1.5">
           <button type="button" role="option" aria-selected={!activeSearchId} onClick={() => pick(null)} className={row}>
             <span className="flex-1 text-[length:var(--ui-t-control)] text-[var(--ui-text-primary)]">All people</span>
             {!activeSearchId && <CheckIcon size={14} strokeWidth={2.4} className="text-[var(--ui-accent)]" />}
@@ -101,12 +86,12 @@ export function AudiencePicker({ searches, activeSearchId, onChange, onRun, onDe
                   role="option"
                   aria-selected={selected}
                   onClick={() => pick(s._id)}
-                  aria-label={s.name || 'Untitled audience'}
+                  aria-label={audienceLabel(s, accounts)}
                   className="flex-1 min-w-0 flex items-center gap-2.5 px-2 py-1.5 text-left focus:outline-none"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[length:var(--ui-t-control)] text-[var(--ui-text-primary)]">
-                      {s.name || 'Untitled audience'}
+                      {audienceLabel(s, accounts)}
                     </span>
                     <span className="block truncate font-[family-name:var(--ui-font-mono)] text-[length:var(--ui-t-micro)] text-[var(--ui-text-quaternary)]">
                       {(s.leadCount ?? s.importedCount ?? 0).toLocaleString()} leads · {describeSearch(s)}
@@ -143,7 +128,7 @@ export function AudiencePicker({ searches, activeSearchId, onChange, onRun, onDe
             );
           })}
         </div>
-      )}
+      </Popover>
     </div>
   );
 }
