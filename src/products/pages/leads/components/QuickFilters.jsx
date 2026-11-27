@@ -20,8 +20,11 @@ const SHORT = {
   new: 'New', invited: 'Invited', connected: 'Connected',
 };
 
+/** Hidden from the strip only. The filter keys, counts and backend query stay intact, so re-enabling is deleting these. */
+const HIDDEN_CHIPS = new Set(['hasEmail', 'hasPhone']);
+
 const GROUPS = [
-  { key: 'contact', label: 'Contact info', tone: 'blue', Icon: Mail, chips: CONTACT_CHIPS, hint: 'Pick several to narrow: Email + Phone shows leads with both.' },
+  { key: 'contact', label: 'Contact info', tone: 'blue', Icon: Mail, chips: CONTACT_CHIPS.filter((c) => !HIDDEN_CHIPS.has(c.value)), hint: 'Pick several to narrow the list.' },
   { key: 'enrichment', label: 'Enrichment', tone: 'violet', Icon: Sparkles, chips: ENRICHMENT_CHIPS },
   { key: 'status', label: 'Status', tone: 'green', Icon: UserCheck, chips: STATUS_CHIPS },
 ];
