@@ -15,6 +15,8 @@ export const ORG_ACCOUNT_BOUND_PATHS = [
   /^\/hub\/(profile-viewers|invitations|discover|companies|searches|posts|network|audience|sourcing)(\/|$)/,
   /^\/hub\/leads\/[^/]+\/(follow|skills|endorse|posts|invitation|profile)(\/|$)/,
   /^\/hub\/leads\/enrich\/queue$/,
+  // An enrichment campaign queues leads through one of the org's accounts, so creating or retrying one names the account.
+  /^\/hub\/enrichment\/[^/]+\/retry$/,
   // Account isolation: the lists an account works are its own, so these carry the account too.
   /^\/hub\/(leads|lead-companies|lists|campaigns|sequences)$/,
   /^\/imported-leads(\/|$)/,
@@ -23,7 +25,7 @@ export const ORG_ACCOUNT_BOUND_PATHS = [
 ];
 
 /** Create calls that read the account from the request BODY (everything else reads it from the query). */
-export const ORG_ACCOUNT_BODY_PATHS = [/^\/hub\/campaigns$/, /^\/hub\/sequences$/, /^\/hub\/network\/sync$/];
+export const ORG_ACCOUNT_BODY_PATHS = [/^\/hub\/campaigns$/, /^\/hub\/sequences$/, /^\/hub\/network\/sync$/, /^\/hub\/enrichment$/];
 
 /**
  * "All accounts" view: on these pages the member may look at every account's data at once (no account is sent on the
