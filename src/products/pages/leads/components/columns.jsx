@@ -12,7 +12,7 @@ import { formatTenure } from 'src/products/leads/formatTenure.js';
 import { EmptyCell } from './EmptyCell.jsx';
 import { hasValue } from 'src/products/leads/emptyState.js';
 import { ExperienceCell, EducationCell, SkillsCell } from './ProfileListCells.jsx';
-import { EmailCell, PhoneCell, WebsiteCell } from './ContactCells.jsx';
+import { WebsiteCell } from './ContactCells.jsx';
 
 /** 1st / 2nd / 3rd, from the normalised degree the backend stores. */
 const DEGREE_LABEL = { 1: '1st', 2: '2nd', 3: '3rd' };
@@ -166,18 +166,19 @@ export const hubLeadColumns = [
   },
   // Contact details: the cell reads the whole row (it needs degree and enrichment state to explain an empty one), so
   // the column keys are the lead's own arrays but render ignores the value.
-  {
-    key: 'emails',
-    label: 'Email',
-    width: 240,
-    render: (_v, row) => <EmailCell row={row} />,
-  },
-  {
-    key: 'phones',
-    label: 'Phone',
-    width: 210,
-    render: (_v, row) => <PhoneCell row={row} />,
-  },
+  // Email and Phone columns are hidden for now (product decision). Restore these two entries to bring them back.
+  // {
+  //   key: 'emails',
+  //   label: 'Email',
+  //   width: 240,
+  //   render: (_v, row) => <EmailCell row={row} />,
+  // },
+  // {
+  //   key: 'phones',
+  //   label: 'Phone',
+  //   width: 210,
+  //   render: (_v, row) => <PhoneCell row={row} />,
+  // },
   {
     key: 'websites',
     label: 'Website',
