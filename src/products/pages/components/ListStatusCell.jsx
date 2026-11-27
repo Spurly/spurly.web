@@ -14,11 +14,12 @@ import { Badge } from 'src/core/primitives';
  */
 
 /** Why the server stopped something on its own. Identical for campaigns and
- *  sequences because the backend emits the same three reasons for both. */
+ *  sequences because the backend emits the same reasons for both. */
 const PAUSED_REASON = {
   account: 'LinkedIn needs reconnecting',
   breaker: 'stopped after repeated failures',
   entitlement: 'plan no longer includes Hub',
+  billing: 'your organization’s invoice is unpaid',
 };
 
 export function ListStatusCell({ view, running = false, pausedReason }) {

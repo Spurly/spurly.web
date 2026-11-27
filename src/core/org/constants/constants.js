@@ -22,7 +22,27 @@ export const ORG_EVENTS = {
   MEMBERS_FAILED: 'ORG_MEMBERS_FAILED',
   MEMBER_CHANGED: 'ORG_MEMBER_CHANGED',
   MEMBER_CHANGE_FAILED: 'ORG_MEMBER_CHANGE_FAILED',
+  BILLING_SUMMARY_LOADED: 'ORG_BILLING_SUMMARY_LOADED',
+  BILLING_SUMMARY_FAILED: 'ORG_BILLING_SUMMARY_FAILED',
+  BILLING_INVOICES_LOADED: 'ORG_BILLING_INVOICES_LOADED',
+  BILLING_INVOICES_FAILED: 'ORG_BILLING_INVOICES_FAILED',
+  BILLING_DETAILS_SAVED: 'ORG_BILLING_DETAILS_SAVED',
+  BILLING_DETAILS_FAILED: 'ORG_BILLING_DETAILS_FAILED',
+  BILLING_DOCUMENT_OPENED: 'ORG_BILLING_DOCUMENT_OPENED',
+  BILLING_DOCUMENT_FAILED: 'ORG_BILLING_DOCUMENT_FAILED',
 };
+
+/** Owner billing (Settings -> Billing). The API's own words are never shown raw: these are the screen's. */
+export const ORG_BILLING_MODES = { COMPLIMENTARY: 'complimentary', POSTPAID: 'postpaid' };
+export const ORG_BILLING_STATES = { ACTIVE: 'active', PAUSED: 'paused' };
+export const ORG_INVOICE_STATUSES = { OPEN: 'open', PAID: 'paid', VOID: 'void' };
+/** After returning from the payment page the screen re-reads the summary until the payment lands. */
+export const ORG_BILLING_CONFIRM_POLL_MS = 5000;
+export const ORG_BILLING_CONFIRM_MAX_MS = 120000;
+export const ORG_BILLING_PAGE_SIZE = 20;
+/** The query parameter the payment page returns to: a hint to start confirming, never trusted as a fact. */
+export const ORG_BILLING_PAID_PARAM = 'paid';
+export const ORG_BILLING_PATH = '/dashboard/settings?tab=billing';
 
 export const ORG_PATHS = {
   LOGIN: '/login/org',
@@ -168,4 +188,21 @@ export const ORG_ACCOUNT_PAGES = [
   '/hub/posts', '/hub/campaigns', '/hub/sequences', '/dashboard/import',
 ];
 export const ORG_SETTINGS_TABS = ['account', 'organization', 'billing'];
-export const ORG_STATE_NONE = { isMember: false, workspaceEnabled: false, features: { inbox: false, campaigns: false, leads: false, sequences: false, content: false } };
+export const ORG_BILLING_NONE = { billed: false, paused: false, pausedBy: null, canPay: false };
+export const ORG_STATE_NONE = { isMember: false, workspaceEnabled: false, billing: ORG_BILLING_NONE, features: { inbox: false, campaigns: false, leads: false, sequences: false, content: false } };
+
+/** What every member is told while their organization is paused for an unpaid invoice (no provider names). */
+export const ORG_PAUSE_COPY = {
+  title: 'Your organization is paused',
+  owner: 'An invoice is overdue, so campaigns, sequences and new LinkedIn connections are paused. Pay it to continue: everything else, including your data and connected accounts, is untouched.',
+  member: 'An invoice is overdue, so campaigns, sequences and new LinkedIn connections are paused. Ask your organization\'s owner to pay it. Your data and connected accounts are untouched.',
+  byAdmin: 'Your organization has been paused by Spurly, so campaigns, sequences and new LinkedIn connections are paused. Contact support to resume.',
+  openBilling: 'Open billing',
+  tip: {
+    owner: 'Paused until the overdue invoice is paid. Open Settings > Billing.',
+    member: 'Paused until the overdue invoice is paid. Ask your organization\'s owner.',
+    byAdmin: 'Paused by Spurly. Contact support to resume.',
+  },
+  resumeTitle: 'Payment received',
+  resumeBody: 'Your organization is active again. Items paused for the unpaid invoice stay paused: open them and press Start to continue.',
+};

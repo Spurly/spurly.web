@@ -8,6 +8,9 @@ import { useLinkedInConnect } from 'src/products/settings/hooks/useLinkedInConne
 import { createOrgConnectController } from 'src/products/settings/controller/orgConnect.js';
 import { LinkedInConnectDialog } from 'src/products/settings/components/linkedinConnect/LinkedInConnectDialog.jsx';
 import { OrgConnectSuccess } from './OrgConnectSuccess.jsx';
+import { useOrgPause } from 'src/core/org/hooks/useOrgPause.js';
+import { CycleTile } from './orgBilling/CycleTile.jsx';
+import { billedOrgOf } from './orgBilling/billingView.js';
 import { AutoEnrichCard } from '../../components/AutoEnrichCard.jsx';
 import { RecentContactDefaultCard } from '../../components/RecentContactDefaultCard.jsx';
 
@@ -152,6 +155,7 @@ function MembersCard({ org }) {
 /** One org: counts, 30-day usage, and its LinkedIn accounts with a disconnect. */
 function OrgBlock({ org, onChanged }) {
   const confirm = useConfirm();
+  const { reason: pausedReason } = useOrgPause();
   const copy = ORG_COPY.tab;
   const { accounts, error, disconnecting, disconnectError, disconnect, reload } = useOrgAccounts(org.id, { onDisconnected: onChanged });
 
@@ -191,6 +195,7 @@ function OrgBlock({ org, onChanged }) {
         <StatTile label={copy.peak} value={org.usage?.peak?.count ?? 0} countUp={false} />
         <StatTile label={copy.distinct} value={org.usage?.distinct ?? 0} countUp={false} />
       </div>
+      {billedOrgOf([org]) && <CycleTile orgId={org.id} />}
       <WorkspaceCard org={org} onChanged={onChanged} />
       <MembersCard org={org} />
       <SectionCard title={copy.accountsTitle} noPadding>
@@ -198,7 +203,7 @@ function OrgBlock({ org, onChanged }) {
           <p role="status" className="px-4 py-3 text-[var(--ui-warning-fg)]">{copy.suspended}</p>
         ) : (
           <div className="flex justify-end px-4 py-3 border-b border-[var(--ui-border-hairline)]">
-            <Button size="sm" variant="primary" onClick={handleConnect}>{copy.connect}</Button>
+            <Button size="sm" variant="primary" onClick={handleConnect} disabled={Boolean(pausedReason)} title={pausedReason || undefined}>{copy.connect}</Button>
           </div>
         )}
         {error && <p role="alert" className="px-4 py-3 text-[var(--ui-danger-fg)]">{getToastError(error, "Couldn't load the accounts")}</p>}

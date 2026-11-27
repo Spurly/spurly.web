@@ -23,6 +23,7 @@ import { hubMemberColumns, hubPoolMemberColumns } from './components/columns.jsx
 import { SendersPanel, hasSenderToRebalance } from './components/SendersPanel.jsx';
 import { CAMPAIGN_STATUS_VIEW as STATUS_VIEW } from './components/statusView.js';
 import { campaignsStrings } from './strings.js';
+import { useOrgPause } from 'src/core/org/hooks/useOrgPause.js';
 import { getKnownAccounts } from 'src/shared/orgAccount/activeAccount.js';
 
 const TONE_DOT = {
@@ -77,6 +78,7 @@ export function CampaignDetailPage() {
     goToPage,
   } = useCampaignDetail();
   const { isMember } = useOrgState();
+  const { reason: pausedReason } = useOrgPause();
 
   const t = campaignsStrings.detail;
 
@@ -214,7 +216,8 @@ export function CampaignDetailPage() {
             <Button
               variant="primary"
               leadingIcon={<Play size={13} />}
-              disabled={busy || campaign.status === 'done'}
+              disabled={busy || campaign.status === 'done' || Boolean(pausedReason)}
+              title={pausedReason || undefined}
               onClick={openStartPreview}
             >
               {campaign.status === 'paused' ? t.resume : t.startSending}

@@ -272,11 +272,12 @@ export async function clearLimitOverride(id) {
  * bills anyone. GET list returns { items, total, page, limit }; GET one adds
  * `members` and `accountList`; PATCH status takes 'active' | 'suspended'.
  */
-export async function getOrgs({ page = 1, limit = 20, status = '', q = '', partnerId = '' } = {}) {
+export async function getOrgs({ page = 1, limit = 20, status = '', q = '', partnerId = '', billing = '' } = {}) {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (status) params.set('status', status);
   if (q) params.set('q', q);
   if (partnerId) params.set('partnerId', partnerId);
+  if (billing) params.set('billing', billing);
   const res = await apiGateway.get(`/admin/orgs?${params}`);
   return res.data;
 }
@@ -318,5 +319,75 @@ export async function setOrgInbox(orgId, mode) {
 /** Top up an org's credit pool with whole credits. Answers { creditBalance, added }. */
 export async function addOrgCredits(orgId, amount, reason) {
   const res = await apiGateway.post(`/admin/orgs/${orgId}/credits`, { amount, reason });
+  return res.data;
+}
+
+/**
+ * Organization billing (direct orgs). Own prefix on the server so nothing under /admin/orgs can shadow it.
+ * Every call answers the raw envelope { success, data, message, status }.
+ */
+const billingBase = (orgId) => `/admin/org-billing/${orgId}`;
+
+export async function getOrgBilling(orgId) {
+  const res = await apiGateway.get(billingBase(orgId));
+  return res.data;
+}
+
+/** Turn post-paid billing on: { currency, rateMinor, startsAt, ...settings, confirmPastStart? }. */
+export async function enableOrgBilling(orgId, settings) {
+  const res = await apiGateway.post(`${billingBase(orgId)}/enable`, settings);
+  return res.data;
+}
+
+/** Change any setting: { rateMinor?, minConnectedHours?, accountCap?, ..., confirmPastStart? }. */
+export async function saveOrgBilling(orgId, settings) {
+  const res = await apiGateway.patch(billingBase(orgId), settings);
+  return res.data;
+}
+
+export async function disableOrgBilling(orgId) {
+  const res = await apiGateway.post(`${billingBase(orgId)}/disable`);
+  return res.data;
+}
+
+export async function getOrgInvoices(orgId, { status = '', page = 1, limit = 25 } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (status) params.set('status', status);
+  const res = await apiGateway.get(`${billingBase(orgId)}/invoices?${params}`);
+  return res.data;
+}
+
+/** Offline payment: the reference (bank transfer id, cheque number) is required and kept in the log. */
+export async function markInvoicePaid(orgId, invoiceId, reference) {
+  const res = await apiGateway.post(`${billingBase(orgId)}/invoices/${invoiceId}/mark-paid`, { reference });
+  return res.data;
+}
+
+export async function voidInvoice(orgId, invoiceId, reason) {
+  const res = await apiGateway.post(`${billingBase(orgId)}/invoices/${invoiceId}/void`, { reason });
+  return res.data;
+}
+
+/** `dueAt` is an ISO date-time the invoice is now due by. */
+export async function extendInvoiceDue(orgId, invoiceId, dueAt) {
+  const res = await apiGateway.post(`${billingBase(orgId)}/invoices/${invoiceId}/extend`, { dueAt });
+  return res.data;
+}
+
+export async function pauseOrgBilling(orgId, note = '') {
+  const res = await apiGateway.post(`${billingBase(orgId)}/pause`, { note });
+  return res.data;
+}
+
+/** An org with a past-due invoice needs `newDueAt` (the server explains when). */
+export async function unpauseOrgBilling(orgId, newDueAt = '') {
+  const res = await apiGateway.post(`${billingBase(orgId)}/unpause`, newDueAt ? { newDueAt } : {});
+  return res.data;
+}
+
+export async function getOrgBillingEvents(orgId, { invoiceId = '', page = 1, limit = 25 } = {}) {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (invoiceId) params.set('invoiceId', invoiceId);
+  const res = await apiGateway.get(`${billingBase(orgId)}/events?${params}`);
   return res.data;
 }

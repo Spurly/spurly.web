@@ -32,6 +32,7 @@ import { campaignsStrings } from '../campaigns/strings.js';
 import { SEQUENCE_STATUS_VIEW as STATUS_VIEW } from './components/statusView.js';
 import { useOrgState } from 'src/core/org/hooks/useOrgState.js';
 import { sequencesStrings } from './strings.js';
+import { useOrgPause } from 'src/core/org/hooks/useOrgPause.js';
 
 const t = sequencesStrings.detail;
 
@@ -52,6 +53,7 @@ const t = sequencesStrings.detail;
 export function SequenceDetailPage() {
   const { id: sequenceId } = useParams();
   const orgState = useOrgState();
+  const { reason: pausedReason } = useOrgPause();
   // D50/L1: a partner-managed organization has no inbox here, so reply-stop does not exist for it.
   const repliesTrackedElsewhere = orgState.isMember && orgState.features.inbox !== true;
   const inbox = !orgState.isMember || orgState.features.inbox === true;
@@ -201,7 +203,7 @@ export function SequenceDetailPage() {
               {t.pause}
             </Button>
           ) : (
-            <Button variant="primary" leadingIcon={<Play size={13} />} disabled={busy || sequence.status === 'done'} onClick={() => (canChooseAccounts ? setStartOpen(true) : start())}>
+            <Button variant="primary" leadingIcon={<Play size={13} />} disabled={busy || sequence.status === 'done' || Boolean(pausedReason)} title={pausedReason || undefined} onClick={() => (canChooseAccounts ? setStartOpen(true) : start())}>
               {sequence.status === 'paused' ? t.resume : t.start}
             </Button>
           )}

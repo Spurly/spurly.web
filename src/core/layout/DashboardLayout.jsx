@@ -31,6 +31,7 @@ import { AskSpurly } from "./AskSpurly";
 import { OrgAccountSwitcher } from "./OrgAccountSwitcher";
 import { AccountStatusBanner } from "./AccountStatusBanner";
 import { TrialBanner } from "./TrialBanner";
+import { OrgPausedBanner } from "./OrgPausedBanner";
 import { ImpersonationBanner } from "./ImpersonationBanner";
 import { useSidebarSummary } from "src/core/sidebarSummary/hooks/useSidebarSummary.js";
 import { formatCompactNumber } from "src/shared/utils/formatCompactNumber.js";
@@ -664,6 +665,8 @@ export function DashboardLayout({
         <ImpersonationBanner />
 
         <TrialBanner />
+
+        <OrgPausedBanner />
 
         {!onLinkedInSettings && (
           <AccountStatusBanner

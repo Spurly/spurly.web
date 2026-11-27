@@ -1,4 +1,5 @@
 export { Button } from './Button';
+export { LinkButton } from './Button/LinkButton';
 export { IconButton } from './IconButton';
 export { Input } from './Input';
 export { Badge } from './Badge';

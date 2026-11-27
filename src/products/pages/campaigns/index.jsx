@@ -8,6 +8,7 @@ import { useSidebarSummary } from 'src/core/sidebarSummary/hooks/useSidebarSumma
 import { CampaignCard } from './components/CampaignCard.jsx';
 import { isPoolRow } from '../components/AccountsBadge.jsx';
 import { campaignsStrings } from './strings.js';
+import { ResumeAfterPaymentNote } from 'src/core/org/components/ResumeAfterPaymentNote.jsx';
 
 export { CampaignDetailPage as HubCampaignDetailPage } from './CampaignDetailPage.jsx';
 
@@ -110,6 +111,8 @@ export function HubCampaignsPage() {
             caption="Unread conversations in the inbox"
           />
         </div>
+
+        <ResumeAfterPaymentNote items={campaigns} />
 
         <FilterPills
           ariaLabel="Filter campaigns by status"

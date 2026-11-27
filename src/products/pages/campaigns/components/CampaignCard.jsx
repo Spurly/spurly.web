@@ -1,3 +1,4 @@
+import { useOrgPause } from 'src/core/org/hooks/useOrgPause.js';
 import { Badge, Menu, Meter, SoonTag } from 'src/core/primitives';
 import { AccountsBadge } from '../../components/AccountsBadge.jsx';
 import { relativeTime } from 'src/shared/utils/outreach';
@@ -18,6 +19,7 @@ const PAUSED_REASON = {
   breaker: 'Paused after repeated failures',
   'budget-spent': 'Paused — this week’s invitation allowance is used up',
   entitlement: 'Paused — your plan no longer includes campaigns',
+  billing: 'Paused — your organization’s invoice is unpaid',
 };
 
 function Reading({ label, value, tone = 'primary', soon = false }) {
@@ -53,6 +55,7 @@ function Reading({ label, value, tone = 'primary', soon = false }) {
  * how many failed) — never a prediction.
  */
 export function CampaignCard({ campaign, onOpen, onStart, onPause, onDelete, busy }) {
+  const { reason: pausedReason } = useOrgPause();
   const c = campaign.counts || {};
   const total = c.total ?? 0;
   const handled = Math.max(0, total - (c.pending ?? 0));
@@ -93,9 +96,9 @@ export function CampaignCard({ campaign, onOpen, onStart, onPause, onDelete, bus
     running
       ? { label: 'Pause sending', onSelect: () => onPause(campaign), disabled: busy }
       : {
-          label: campaign.status === 'paused' ? 'Resume sending' : 'Start sending',
+          label: pausedReason ? 'Start sending (organization paused)' : campaign.status === 'paused' ? 'Resume sending' : 'Start sending',
           onSelect: () => onStart(campaign),
-          disabled: busy || campaign.status === 'done',
+          disabled: busy || campaign.status === 'done' || Boolean(pausedReason),
         },
     { label: 'Open', onSelect: () => onOpen(campaign) },
     { label: 'Remove campaign', onSelect: () => onDelete(campaign), danger: true, disabled: busy },

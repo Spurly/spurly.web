@@ -19,4 +19,17 @@ export function formatMoney(amount, currency = 'INR') {
   }
 }
 
+/**
+ * Format an amount in MINOR units (paise, cents), as the billing API stores money. Whole-rupee amounts read as
+ * formatMoney does; an amount with paise keeps them, so an invoice total is never shown rounded.
+ */
+export function formatMinor(minor, currency = 'INR') {
+  if (minor == null || Number.isNaN(Number(minor))) return '—';
+  const major = Number(minor) / 100;
+  if (currency === 'INR' && Number(minor) % 100 !== 0) {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(major);
+  }
+  return formatMoney(major, currency);
+}
+
 export default formatMoney;

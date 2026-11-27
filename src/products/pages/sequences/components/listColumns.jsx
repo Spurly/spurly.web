@@ -46,7 +46,7 @@ function StepGlyphs({ steps = [] }) {
   );
 }
 
-export function hubSequenceListColumns({ onStart, onPause, onDelete, busy }) {
+export function hubSequenceListColumns({ onStart, onPause, onDelete, busy, blockedReason = '' }) {
   return [
     {
       key: 'name',
@@ -125,9 +125,9 @@ export function hubSequenceListColumns({ onStart, onPause, onDelete, busy }) {
               <IconButton
                 size="sm"
                 variant="ghost"
-                label={row.status === 'paused' ? 'Resume' : 'Start'}
+                label={blockedReason || (row.status === 'paused' ? 'Resume' : 'Start')}
                 icon={<Play size={14} />}
-                disabled={busy || row.status === 'done'}
+                disabled={busy || row.status === 'done' || Boolean(blockedReason)}
                 onClick={() => onStart(row)}
               />
             )}

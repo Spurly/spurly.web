@@ -3,7 +3,7 @@ import EventEmitter from 'src/shared/utils/EventEmitter.js';
 import { useAuth } from 'src/core/auth/hooks/useAuth.js';
 import { isOrgSessionFor } from 'src/shared/utils/orgSession.js';
 import orgController from '../controller/org.js';
-import { ORG_EVENTS, ORG_STATE_NONE } from '../constants/constants.js';
+import { ORG_BILLING_NONE, ORG_EVENTS, ORG_STATE_NONE } from '../constants/constants.js';
 
 /**
  * Is the signed-in user an organization member, and which workspace features are on?
@@ -40,6 +40,7 @@ function ask(userId, onAnswer) {
     isMember: Boolean(data?.isMember),
     workspaceEnabled: Boolean(data?.workspaceEnabled),
     features: { ...ORG_STATE_NONE.features, ...(data?.features || {}) },
+    billing: { ...ORG_BILLING_NONE, ...(data?.billing || {}) },
   }));
   emitter.on(ORG_EVENTS.STATE_FAILED, () => finish(ORG_STATE_NONE));
   orgController.loadState(emitter);
@@ -61,6 +62,6 @@ export function useOrgState() {
   const answer = skip ? ORG_STATE_NONE : known.get(userId);
   return useMemo(() => {
     if (answer) return { ...answer, loaded: true };
-    return { isMember: isOrgSessionFor(user), workspaceEnabled: false, features: ORG_STATE_NONE.features, loaded: false };
+    return { isMember: isOrgSessionFor(user), workspaceEnabled: false, features: ORG_STATE_NONE.features, billing: ORG_BILLING_NONE, loaded: false };
   }, [answer, user]);
 }

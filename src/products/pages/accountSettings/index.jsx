@@ -3,7 +3,7 @@ import { useAuth } from 'src/core/auth/hooks/useAuth';
 import { SettingsFrame, SETTINGS_TABS } from './components/SettingsFrame.jsx';
 import { MANAGED_HIDDEN_TABS } from 'src/products/accountSettings/constants/constants.js';
 import { ProfileTab } from './components/ProfileTab.jsx';
-import { BillingTab } from './components/BillingTab.jsx';
+import { BillingEntry } from './components/BillingEntry.jsx';
 import { ExtensionTab } from './components/ExtensionTab.jsx';
 import { ServerSendingCard } from './components/ServerSendingCard.jsx';
 import { AiContextTab } from './components/AiContextTab.jsx';
@@ -41,7 +41,7 @@ export function SettingsPage() {
         </>
       )}
       {activeTab === 'team' && <TeamTab />}
-      {activeTab === 'billing' && <BillingTab />}
+      {activeTab === 'billing' && <BillingEntry />}
       {activeTab === 'organization' && <OrganizationTab />}
     </SettingsFrame>
   );

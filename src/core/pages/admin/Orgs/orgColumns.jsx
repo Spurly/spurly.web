@@ -1,6 +1,7 @@
 import { Badge } from 'src/core/primitives';
 
 import { shortDate } from './format.js';
+import { BILLING_VIEW } from './billing/billingAdminView.js';
 
 /** Status carries its own label, not just a colour. */
 export function OrgStatusBadge({ status }) {
@@ -9,6 +10,11 @@ export function OrgStatusBadge({ status }) {
   ) : (
     <Badge size="sm" tone="success">Active</Badge>
   );
+}
+
+export function OrgBillingBadge({ billing }) {
+  const view = BILLING_VIEW[billing] ?? BILLING_VIEW.complimentary;
+  return <Badge size="sm" tone={view.tone}>{view.label}</Badge>;
 }
 
 /**
@@ -43,6 +49,12 @@ export const orgColumns = [
     label: 'Status',
     width: 110,
     render: (_v, row) => <OrgStatusBadge status={row.status} />,
+  },
+  {
+    key: 'billing',
+    label: 'Billing',
+    width: 120,
+    render: (_v, row) => <OrgBillingBadge billing={row.billing} />,
   },
   {
     key: 'connected',

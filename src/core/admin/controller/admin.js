@@ -416,6 +416,117 @@ function addOrgCredits(eventEmitter, orgId, amount, reason) {
   );
 }
 
+// ── Organization billing ─────────────────────────────────────────────
+function getOrgBilling(eventEmitter, orgId) {
+  return call(
+    eventEmitter,
+    () => adminGateway.getOrgBilling(orgId),
+    ADMIN_EVENTS.GET_ORG_BILLING_SUCCESS,
+    ADMIN_EVENTS.GET_ORG_BILLING_FAILURE,
+    'Failed to load billing',
+  );
+}
+
+function enableOrgBilling(eventEmitter, orgId, settings) {
+  return call(
+    eventEmitter,
+    () => adminGateway.enableOrgBilling(orgId, settings),
+    ADMIN_EVENTS.ENABLE_ORG_BILLING_SUCCESS,
+    ADMIN_EVENTS.ENABLE_ORG_BILLING_FAILURE,
+    'Failed to turn billing on',
+  );
+}
+
+function saveOrgBilling(eventEmitter, orgId, settings) {
+  return call(
+    eventEmitter,
+    () => adminGateway.saveOrgBilling(orgId, settings),
+    ADMIN_EVENTS.SAVE_ORG_BILLING_SUCCESS,
+    ADMIN_EVENTS.SAVE_ORG_BILLING_FAILURE,
+    'Failed to save billing',
+  );
+}
+
+function disableOrgBilling(eventEmitter, orgId) {
+  return call(
+    eventEmitter,
+    () => adminGateway.disableOrgBilling(orgId),
+    ADMIN_EVENTS.SET_ORG_BILLING_OFF_SUCCESS,
+    ADMIN_EVENTS.SET_ORG_BILLING_OFF_FAILURE,
+    'Failed to turn billing off',
+  );
+}
+
+function getOrgInvoices(eventEmitter, orgId, options) {
+  return call(
+    eventEmitter,
+    () => adminGateway.getOrgInvoices(orgId, options),
+    ADMIN_EVENTS.GET_ORG_INVOICES_SUCCESS,
+    ADMIN_EVENTS.GET_ORG_INVOICES_FAILURE,
+    'Failed to load invoices',
+  );
+}
+
+function markInvoicePaid(eventEmitter, orgId, invoiceId, reference) {
+  return call(
+    eventEmitter,
+    () => adminGateway.markInvoicePaid(orgId, invoiceId, reference),
+    ADMIN_EVENTS.MARK_INVOICE_PAID_SUCCESS,
+    ADMIN_EVENTS.MARK_INVOICE_PAID_FAILURE,
+    'Failed to mark the invoice paid',
+  );
+}
+
+function voidInvoice(eventEmitter, orgId, invoiceId, reason) {
+  return call(
+    eventEmitter,
+    () => adminGateway.voidInvoice(orgId, invoiceId, reason),
+    ADMIN_EVENTS.VOID_INVOICE_SUCCESS,
+    ADMIN_EVENTS.VOID_INVOICE_FAILURE,
+    'Failed to void the invoice',
+  );
+}
+
+function extendInvoiceDue(eventEmitter, orgId, invoiceId, dueAt) {
+  return call(
+    eventEmitter,
+    () => adminGateway.extendInvoiceDue(orgId, invoiceId, dueAt),
+    ADMIN_EVENTS.EXTEND_INVOICE_SUCCESS,
+    ADMIN_EVENTS.EXTEND_INVOICE_FAILURE,
+    'Failed to extend the due date',
+  );
+}
+
+function pauseOrgBilling(eventEmitter, orgId, note) {
+  return call(
+    eventEmitter,
+    () => adminGateway.pauseOrgBilling(orgId, note),
+    ADMIN_EVENTS.PAUSE_ORG_BILLING_SUCCESS,
+    ADMIN_EVENTS.PAUSE_ORG_BILLING_FAILURE,
+    'Failed to pause the organization',
+  );
+}
+
+function unpauseOrgBilling(eventEmitter, orgId, newDueAt) {
+  return call(
+    eventEmitter,
+    () => adminGateway.unpauseOrgBilling(orgId, newDueAt),
+    ADMIN_EVENTS.UNPAUSE_ORG_BILLING_SUCCESS,
+    ADMIN_EVENTS.UNPAUSE_ORG_BILLING_FAILURE,
+    'Failed to resume the organization',
+  );
+}
+
+function getOrgBillingEvents(eventEmitter, orgId, options) {
+  return call(
+    eventEmitter,
+    () => adminGateway.getOrgBillingEvents(orgId, options),
+    ADMIN_EVENTS.GET_ORG_BILLING_EVENTS_SUCCESS,
+    ADMIN_EVENTS.GET_ORG_BILLING_EVENTS_FAILURE,
+    'Failed to load the billing log',
+  );
+}
+
 const adminController = {
   getAllUsers,
   getUserCredits,
@@ -455,6 +566,17 @@ const adminController = {
   setOrgWorkspace,
   setOrgInbox,
   addOrgCredits,
+  getOrgBilling,
+  enableOrgBilling,
+  saveOrgBilling,
+  disableOrgBilling,
+  getOrgInvoices,
+  markInvoicePaid,
+  voidInvoice,
+  extendInvoiceDue,
+  pauseOrgBilling,
+  unpauseOrgBilling,
+  getOrgBillingEvents,
 };
 
 export default adminController;

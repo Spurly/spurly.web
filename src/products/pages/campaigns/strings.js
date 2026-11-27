@@ -53,6 +53,7 @@ export const campaignsStrings = {
       account: 'This account needs to be reconnected in Settings.',
       'sender-removed': 'This account was removed. People waiting on it can be moved to the others.',
       'workspace-off': 'Sending is switched off for your organization.',
+      billing: 'Paused because your organization’s invoice is unpaid. Once it is paid, start it again.',
     },
     pausedFallback: 'Paused.',
     removedSkip: 'Skipped: the account that would send was removed',

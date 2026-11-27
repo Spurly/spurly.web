@@ -6,6 +6,7 @@ import { Badge, Button, Drawer, Input, useConfirm, useToast } from 'src/core/pri
 import { getApiErrorMessage } from 'src/shared/utils/apiError';
 import { Dropdown } from 'src/core/primitives/Dropdown';
 import { OrgStatusBadge } from './orgColumns.jsx';
+import { OrgBillingSection } from './billing/OrgBillingSection.jsx';
 import { shortDate } from './format.js';
 import { startImpersonation } from 'src/shared/utils/impersonation.js';
 
@@ -329,6 +330,12 @@ export function OrgDrawer({ orgId, onClose, onChanged }) {
                 </div>
               )}
             </Section>
+
+            {org.kind === 'direct' && (
+              <Section title="Billing">
+                <OrgBillingSection key={orgId} orgId={orgId} onChanged={onChanged} />
+              </Section>
+            )}
 
             <Section title="Members">
               {org.members?.length ? (

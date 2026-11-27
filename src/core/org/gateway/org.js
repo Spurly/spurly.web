@@ -20,6 +20,10 @@ import apiGateway from 'src/shared/gateway/apiGateway.js';
  *   POST   /org/accounts/connect/checkpoint         { orgId, connectId, code }
  *   POST   /org/accounts/connect/checkpoint/another-way | /resend   { orgId, connectId }
  *   GET    /org/accounts/connect/status             ?orgId&connectId
+ *   GET    /org/billing/summary                     ?orgId  -> { mode, ... }   (owners; billed direct orgs)
+ *   GET    /org/billing/invoices                    ?orgId&page&limit -> { items, total, page, limit }
+ *   PATCH  /org/billing/details                     { orgId, billTo?, invoiceEmails?, poNote? } -> details
+ *   GET    /org/billing/invoices/:invoiceId/document ?orgId -> HTML text (needs the bearer token, so never a plain link)
  */
 
 /** The API answers { message, error: CODE }; network failures arrive with status 0. */
@@ -76,7 +80,30 @@ const connectStatus = (orgId, connectId) => unwrap(
   apiGateway.get(`/org/accounts/connect/status?${new URLSearchParams({ orgId, connectId })}`, { timeout: 30000 }),
 );
 
+const getBillingSummary = (orgId) => unwrap(apiGateway.get(`/org/billing/summary?${new URLSearchParams({ orgId })}`));
+
+function getBillingInvoices({ orgId, page = 1, limit = 20 }) {
+  const params = new URLSearchParams({ orgId, page: String(page), limit: String(limit) });
+  return unwrap(apiGateway.get(`/org/billing/invoices?${params}`));
+}
+
+const saveBillingDetails = (orgId, details) => unwrap(apiGateway.patch('/org/billing/details', { orgId, ...details }));
+
+/** The printable invoice is a page, not JSON: fetched with the token, as text, and shown by the caller. */
+async function getInvoiceDocument(orgId, invoiceId) {
+  try {
+    const response = await apiGateway.get(
+      `/org/billing/invoices/${encodeURIComponent(invoiceId)}/document?${new URLSearchParams({ orgId })}`,
+      { responseType: 'text', transformResponse: [(body) => body] },
+    );
+    return typeof response.data === 'string' ? response.data : '';
+  } catch (error) {
+    throw toError(error);
+  }
+}
+
 const orgGateway = {
+  getBillingSummary, getBillingInvoices, saveBillingDetails, getInvoiceDocument,
   requestLoginCode, verifyLoginCode, passwordLogin, resetPassword, exchangeLoginTicket, getMembers, inviteMember, revokeInvite, removeMember, getOrgs, getState, getAccounts, disconnectAccount, setWorkspace,
   connectAccount, solveCheckpoint, tryAnotherWay, resendCheckpoint, connectStatus,
 };

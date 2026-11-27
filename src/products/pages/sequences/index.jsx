@@ -8,6 +8,8 @@ import { useSequencesPage } from 'src/products/sequences/hooks/useSequencesPage.
 import { hubSequenceListColumns } from './components/listColumns.jsx';
 import { isPoolRow } from '../components/AccountsBadge.jsx';
 import { sequencesStrings } from './strings.js';
+import { useOrgPause } from 'src/core/org/hooks/useOrgPause.js';
+import { ResumeAfterPaymentNote } from 'src/core/org/components/ResumeAfterPaymentNote.jsx';
 
 export { NewSequencePage as HubNewSequencePage } from './NewSequencePage.jsx';
 export { SequenceDetailPage as HubSequenceDetailPage } from './SequenceDetailPage.jsx';
@@ -28,13 +30,14 @@ const t = sequencesStrings.list;
 export function HubSequencesPage() {
   const { sequences, loading, busy, start, pause, remove } = useSequencesPage();
   const navigate = useNavigate();
+  const { reason: pausedReason } = useOrgPause();
 
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState({ key: null, direction: null });
 
   const columns = useMemo(
-    () => hubSequenceListColumns({ onStart: start, onPause: pause, onDelete: remove, busy }),
-    [busy], // eslint-disable-line react-hooks/exhaustive-deps
+    () => hubSequenceListColumns({ onStart: start, onPause: pause, onDelete: remove, busy, blockedReason: pausedReason }),
+    [busy, pausedReason], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const visibleSequences = useMemo(() => {
@@ -57,6 +60,7 @@ export function HubSequencesPage() {
         </Button>
       }
     >
+      <ResumeAfterPaymentNote items={sequences} />
       <DataTable
         columns={columns}
         data={byStatus}

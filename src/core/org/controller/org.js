@@ -145,6 +145,38 @@ const removeMember = (eventEmitter, orgId, memberId) => run(
   eventEmitter, () => orgGateway.removeMember(orgId, memberId), ORG_EVENTS.MEMBER_CHANGED, ORG_EVENTS.MEMBER_CHANGE_FAILED,
 );
 
-const orgController = { loadMembers, inviteMember, revokeInvite, removeMember, requestLoginCode, verifyLoginCode, passwordLogin, resetPassword, openFromLink, getExistingSession, loadOrgs, loadState, loadAccounts, disconnectAccount, setWorkspace };
+const loadBillingSummary = (eventEmitter, orgId) => run(
+  eventEmitter, () => orgGateway.getBillingSummary(orgId), ORG_EVENTS.BILLING_SUMMARY_LOADED, ORG_EVENTS.BILLING_SUMMARY_FAILED,
+);
+
+const loadBillingInvoices = (eventEmitter, params) => run(
+  eventEmitter, () => orgGateway.getBillingInvoices(params), ORG_EVENTS.BILLING_INVOICES_LOADED, ORG_EVENTS.BILLING_INVOICES_FAILED,
+);
+
+const saveBillingDetails = (eventEmitter, orgId, details) => run(
+  eventEmitter, () => orgGateway.saveBillingDetails(orgId, details), ORG_EVENTS.BILLING_DETAILS_SAVED, ORG_EVENTS.BILLING_DETAILS_FAILED,
+);
+
+/**
+ * Show an invoice in `targetWindow`, which the caller opened inside the click (a window opened after an await is
+ * blocked as a popup). The page is fetched with the token, then shown from a short-lived local address, so no token
+ * ever sits in a URL. On any failure the blank window is closed again.
+ */
+const BLOB_LIFETIME_MS = 60000;
+async function openInvoiceDocument(eventEmitter, orgId, invoiceId, targetWindow) {
+  try {
+    const html = await orgGateway.getInvoiceDocument(orgId, invoiceId);
+    if (!html || !targetWindow || targetWindow.closed) throw new Error('The invoice could not be opened.');
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    targetWindow.location.replace(url);
+    setTimeout(() => URL.revokeObjectURL(url), BLOB_LIFETIME_MS);
+    eventEmitter.emit(ORG_EVENTS.BILLING_DOCUMENT_OPENED, { invoiceId });
+  } catch (error) {
+    if (targetWindow && !targetWindow.closed) targetWindow.close();
+    eventEmitter.emit(ORG_EVENTS.BILLING_DOCUMENT_FAILED, error);
+  }
+}
+
+const orgController = { loadBillingSummary, loadBillingInvoices, saveBillingDetails, openInvoiceDocument, loadMembers, inviteMember, revokeInvite, removeMember, requestLoginCode, verifyLoginCode, passwordLogin, resetPassword, openFromLink, getExistingSession, loadOrgs, loadState, loadAccounts, disconnectAccount, setWorkspace };
 
 export default orgController;

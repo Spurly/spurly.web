@@ -16,6 +16,14 @@ const STATUS_OPTIONS = [
   ['suspended', 'Suspended'],
 ];
 
+const BILLING_OPTIONS = [
+  ['', 'All billing'],
+  ['complimentary', 'Complimentary'],
+  ['billed', 'Billed'],
+  ['overdue', 'Overdue'],
+  ['paused', 'Paused for billing'],
+];
+
 const PAGE_SIZE = 20;
 
 /**
@@ -34,6 +42,7 @@ export function AdminOrgsPage() {
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState('');
   const [partnerId, setPartnerId] = useState('');
+  const [billing, setBilling] = useState('');
   const [partners, setPartners] = useState([]);
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState(null);
@@ -41,8 +50,8 @@ export function AdminOrgsPage() {
   const fetchOrgs = useCallback(() => {
     setLoading(true);
     setError('');
-    adminController.getOrgs(eventEmitter, { page, limit: PAGE_SIZE, status, q: search, partnerId });
-  }, [eventEmitter, page, status, search, partnerId]);
+    adminController.getOrgs(eventEmitter, { page, limit: PAGE_SIZE, status, q: search, partnerId, billing });
+  }, [eventEmitter, page, status, search, partnerId, billing]);
 
   useEffect(() => {
     function handleSuccess(data) {
@@ -92,7 +101,7 @@ export function AdminOrgsPage() {
         loading={loading}
         error={error}
         onRowClick={(row) => setOpenId(row.id)}
-        emptyMessage={search || status || partnerId ? 'No organizations match your filters' : 'No organizations yet'}
+        emptyMessage={search || status || partnerId || billing ? 'No organizations match your filters' : 'No organizations yet'}
         emptyHint="Organizations appear here when a partner creates one."
         toolbar={{
           searchValue: search,
@@ -111,6 +120,19 @@ export function AdminOrgsPage() {
                   setPartnerId(value);
                 }}
                 options={partnerOptions}
+              />
+            </div>
+            <div className="w-48">
+              <Dropdown
+                id="org-billing-filter"
+                ariaLabel="Filter by billing"
+                variant="dashboard"
+                value={billing}
+                onChange={(value) => {
+                  setPage(1);
+                  setBilling(value);
+                }}
+                options={BILLING_OPTIONS}
               />
             </div>
             <div className="w-48">
