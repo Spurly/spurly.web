@@ -139,7 +139,7 @@ export const CONNECTION_PRESETS = [
 ];
 
 export const EMPTY_LEAD_FILTERS = {
-  title: '', seniority: [], jobFunction: [], location: '', lastActivity: '',
+  title: [], seniority: [], jobFunction: [], location: [], lastActivity: '',
   contact: [], enrichment: [], status: [],
   followersMin: '', followersMax: '', connectionsMin: '', connectionsMax: '',
   roleTenure: '', skills: [], schools: [], previousCompanies: [],
@@ -148,13 +148,34 @@ export const EMPTY_LEAD_FILTERS = {
 const has = (v) => Array.isArray(v) && v.length > 0;
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
-/** The query params for a leadFilters object; only the filters that are set. List values for skills/schools/previous companies stay arrays (names can contain commas). */
+/** Most values the Title and Location boxes take; the server caps at the same number. */
+export const MAX_MULTI_VALUES = 10;
+
+/**
+ * Title and Location hold a LIST of typed values (matched as "any of"). Older saved views and links stored one string, so a
+ * string becomes a one-item list. Blanks and case-insensitive repeats are dropped.
+ */
+export function toValueList(raw) {
+  const list = Array.isArray(raw) ? raw : [raw];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const value = text(item).replace(/\s+/g, ' ');
+    const key = value.toLowerCase();
+    if (!value || seen.has(key)) continue;
+    seen.add(key);
+    out.push(value);
+  }
+  return out.slice(0, MAX_MULTI_VALUES);
+}
+
+/** The query params for a leadFilters object; only the filters that are set. List values for title, location, skills, schools and previous companies stay arrays (values can contain commas). */
 export function leadFilterParams(f = EMPTY_LEAD_FILTERS) {
   const out = {};
-  if (text(f.title)) out.title = text(f.title);
+  if (toValueList(f.title).length) out.title = toValueList(f.title);
   if (has(f.seniority)) out.seniority = f.seniority.join(',');
   if (has(f.jobFunction)) out.jobFunction = f.jobFunction.join(',');
-  if (text(f.location)) out.location = text(f.location);
+  if (toValueList(f.location).length) out.location = toValueList(f.location);
   if (f.lastActivity) out.lastActivity = f.lastActivity;
   if (has(f.contact)) out.contact = f.contact.join(',');
   if (has(f.enrichment)) out.enrichment = f.enrichment.join(',');

@@ -1,4 +1,4 @@
-import { EMPTY_LEAD_FILTERS } from './constants/constants.js';
+import { EMPTY_LEAD_FILTERS, toValueList } from './constants/constants.js';
 
 /**
  * A "view" is everything that narrows the Leads table: the search box, the audience, Degree, Activity, Company and every
@@ -10,8 +10,8 @@ import { EMPTY_LEAD_FILTERS } from './constants/constants.js';
 export const EMPTY_SNAPSHOT = { q: '', searchId: null, degree: [], activity: [], companies: [], filters: EMPTY_LEAD_FILTERS };
 
 const PREFIX = 'f_';
-const LIST_FILTER_KEYS = ['seniority', 'jobFunction', 'contact', 'enrichment', 'status', 'skills', 'schools', 'previousCompanies'];
-const TEXT_FILTER_KEYS = ['title', 'location', 'lastActivity', 'followersMin', 'followersMax', 'connectionsMin', 'connectionsMax', 'roleTenure'];
+const LIST_FILTER_KEYS = ['title', 'location', 'seniority', 'jobFunction', 'contact', 'enrichment', 'status', 'skills', 'schools', 'previousCompanies'];
+const TEXT_FILTER_KEYS = ['lastActivity', 'followersMin', 'followersMax', 'connectionsMin', 'connectionsMax', 'roleTenure'];
 
 export function normalizeSnapshot(s = {}) {
   const arr = (v) => (Array.isArray(v) ? v : []);
@@ -21,7 +21,8 @@ export function normalizeSnapshot(s = {}) {
     degree: arr(s.degree).map(Number).filter((d) => [1, 2, 3].includes(d)),
     activity: arr(s.activity).filter((a) => typeof a === 'string'),
     companies: arr(s.companies).filter((c) => typeof c === 'string'),
-    filters: { ...EMPTY_LEAD_FILTERS, ...(s.filters || {}) },
+    // Title and location used to be one string; a saved view or an old link may still carry that.
+    filters: { ...EMPTY_LEAD_FILTERS, ...(s.filters || {}), title: toValueList(s.filters?.title), location: toValueList(s.filters?.location) },
   };
 }
 

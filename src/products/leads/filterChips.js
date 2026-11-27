@@ -1,5 +1,5 @@
 import {
-  LEAD_SENIORITY_OPTIONS, LEAD_FUNCTION_OPTIONS, LAST_ACTIVITY_WINDOWS, ROLE_TENURE_OPTIONS, EMPTY_LEAD_FILTERS,
+  LEAD_SENIORITY_OPTIONS, LEAD_FUNCTION_OPTIONS, LAST_ACTIVITY_WINDOWS, ROLE_TENURE_OPTIONS, EMPTY_LEAD_FILTERS, toValueList,
 } from './constants/constants.js';
 
 /**
@@ -45,10 +45,10 @@ export function describeLeadFilters(f = EMPTY_LEAD_FILTERS) {
   const chips = [];
   const add = (id, group, label, remove) => chips.push({ id, group, label, remove, tone: GROUP_TONE[group] || 'blue' });
 
-  if (f.title?.trim()) add('title', 'title', `Title: ${f.title.trim()}`, clearKeys('title'));
+  for (const v of toValueList(f.title)) add(`title:${v}`, 'title', `Title: ${v}`, dropFrom('title', v));
   for (const v of f.seniority || []) add(`seniority:${v}`, 'seniority', `Seniority: ${labelOf(LEAD_SENIORITY_OPTIONS, v)}`, dropFrom('seniority', v));
   for (const v of f.jobFunction || []) add(`fn:${v}`, 'jobFunction', `Function: ${labelOf(LEAD_FUNCTION_OPTIONS, v)}`, dropFrom('jobFunction', v));
-  if (f.location?.trim()) add('location', 'location', `Location: ${f.location.trim()}`, clearKeys('location'));
+  for (const v of toValueList(f.location)) add(`location:${v}`, 'location', `Location: ${v}`, dropFrom('location', v));
   if (f.lastActivity) add('lastActivity', 'lastActivity', `Last activity: ${labelOf(LAST_ACTIVITY_WINDOWS, f.lastActivity)}`, clearKeys('lastActivity'));
   const followers = describeRange(f.followersMin, f.followersMax);
   if (followers) add('followers', 'followers', `Followers: ${followers}`, clearKeys('followersMin', 'followersMax'));

@@ -168,10 +168,11 @@ function leadListParams({ searchId, q, enrichmentStatus, connectionDegree, activ
   // Comma-separated 'invite,message,imported,enriched' — see the Activity filter.
   if (activityType) params.activityType = activityType;
   // The Filter menu: free text (title, location), comma-separated keys (seniority, jobFunction), one last-activity preset.
-  if (title) params.title = title;
+  // Title and location are lists (matched as "any of"), sent as title[]=…&title[]=… like companies; a lone string still works.
+  if (Array.isArray(title) ? title.length > 0 : title) params.title = title;
   if (seniority) params.seniority = seniority;
   if (jobFunction) params.jobFunction = jobFunction;
-  if (location) params.location = location;
+  if (Array.isArray(location) ? location.length > 0 : location) params.location = location;
   if (lastActivity) params.lastActivity = lastActivity;
   // The quick chips (contact info, enrichment, status), ranges, time in role, and exact-value lists.
   if (contact) params.contact = contact;

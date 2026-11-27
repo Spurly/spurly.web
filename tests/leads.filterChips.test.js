@@ -21,12 +21,15 @@ describe('describeLeadFilters', () => {
   });
 
   it('makes one chip per value, in plain words, and each removes only itself', () => {
-    const f = { ...EMPTY_LEAD_FILTERS, title: 'CTO', seniority: ['c_level', 'vp'], followersMin: '5000', roleTenure: 'm6', skills: ['React', 'Go'], previousCompanies: ['Acme'] };
+    const f = { ...EMPTY_LEAD_FILTERS, title: ['CTO', 'CFO'], location: ['Germany', 'Austria'], seniority: ['c_level', 'vp'], followersMin: '5000', roleTenure: 'm6', skills: ['React', 'Go'], previousCompanies: ['Acme'] };
     const chips = describeLeadFilters(f);
     expect(chips.map((c) => c.label)).toEqual([
-      'Title: CTO', 'Seniority: C-level', 'Seniority: VP', 'Followers: 5K or more',
+      'Title: CTO', 'Title: CFO', 'Seniority: C-level', 'Seniority: VP', 'Location: Germany', 'Location: Austria', 'Followers: 5K or more',
       'In role: New in role (under 6 months)', 'Skill: React', 'Skill: Go', 'Previously at: Acme',
     ]);
+    // Each title and location is its own chip, and removing one leaves the others.
+    expect(chips.find((c) => c.label === 'Title: CTO').remove(f).title).toEqual(['CFO']);
+    expect(chips.find((c) => c.label === 'Location: Austria').remove(f).location).toEqual(['Germany']);
     const vp = chips.find((c) => c.label === 'Seniority: VP');
     expect(vp.remove(f).seniority).toEqual(['c_level']);
     const fol = chips.find((c) => c.id === 'followers');
@@ -41,7 +44,7 @@ describe('describePageFilters', () => {
   it('covers search, list, degree, activity and company, each with its own remover', () => {
     const set = { setQuery: vi.fn(), setActiveSearchId: vi.fn(), setConnectionDegree: vi.fn(), setActivityType: vi.fn(), setCompanies: vi.fn(), setLeadFilters: vi.fn() };
     const chips = describePageFilters(
-      { q: 'ana', searchId: 's1', degree: [1, 2], activity: ['invite'], companies: ['Acme'], filters: { ...EMPTY_LEAD_FILTERS, location: 'Berlin' } },
+      { q: 'ana', searchId: 's1', degree: [1, 2], activity: ['invite'], companies: ['Acme'], filters: { ...EMPTY_LEAD_FILTERS, location: ['Berlin'] } },
       { audienceName: 'Founders', set },
     );
     expect(chips.map((c) => c.label)).toEqual(['Search: ana', 'List: Founders', 'Degree: 1st', 'Degree: 2nd', 'Activity: Invite sent', 'Company: Acme', 'Location: Berlin']);
@@ -65,7 +68,7 @@ describe('toggleIn', () => {
 describe('view snapshot <-> URL', () => {
   const view = normalizeSnapshot({
     q: 'ana', searchId: 'abc', degree: [1], activity: ['message'], companies: ['Acme, Inc.'],
-    filters: { ...EMPTY_LEAD_FILTERS, contact: ['hasEmail'], followersMin: '500', skills: ['Node, JS', 'React'], title: 'CTO' },
+    filters: { ...EMPTY_LEAD_FILTERS, contact: ['hasEmail'], followersMin: '500', skills: ['Node, JS', 'React'], title: ['CTO', 'VP, Sales'], location: ['Germany', 'Austria'] },
   });
 
   it('round-trips everything, including values with commas', () => {
@@ -81,11 +84,17 @@ describe('view snapshot <-> URL', () => {
   });
 
   it('keeps other params (?lead=) and replaces stale filter params', () => {
-    const next = withSnapshotParams(new URLSearchParams('lead=9&f_title=old&f_skills=Stale'), normalizeSnapshot({ filters: { ...EMPTY_LEAD_FILTERS, location: 'Berlin' } }));
+    const next = withSnapshotParams(new URLSearchParams('lead=9&f_title=old&f_skills=Stale'), normalizeSnapshot({ filters: { ...EMPTY_LEAD_FILTERS, location: ['Berlin', 'Munich'] } }));
     expect(next.get('lead')).toBe('9');
     expect(next.get('f_title')).toBeNull();
     expect(next.getAll('f_skills')).toEqual([]);
-    expect(next.get('f_location')).toBe('Berlin');
+    expect(next.getAll('f_location')).toEqual(['Berlin', 'Munich']);
+  });
+
+  it('reads an older link or saved view that held one title / location as a string', () => {
+    expect(paramsToSnapshot(new URLSearchParams('f_title=CTO&f_location=Berlin')).filters).toMatchObject({ title: ['CTO'], location: ['Berlin'] });
+    expect(normalizeSnapshot({ filters: { title: ' CTO ', location: '' } }).filters).toMatchObject({ title: ['CTO'], location: [] });
+    expect(isEmptySnapshot({ filters: { title: '', location: '  ' } })).toBe(true);
   });
 
   it('ignores junk in a hand-edited URL', () => {

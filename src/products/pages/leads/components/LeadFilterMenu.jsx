@@ -4,8 +4,9 @@ import { Button, Checkbox, FilterPills, Input, Popover } from 'src/core/primitiv
 import { ChevronDownIcon } from 'src/core/icons';
 import {
   LEAD_SENIORITY_OPTIONS, LEAD_FUNCTION_OPTIONS, LAST_ACTIVITY_WINDOWS, EMPTY_LEAD_FILTERS, countMenuFilters,
-  ROLE_TENURE_OPTIONS, FOLLOWER_PRESETS, CONNECTION_PRESETS,
+  ROLE_TENURE_OPTIONS, FOLLOWER_PRESETS, CONNECTION_PRESETS, toValueList,
 } from 'src/products/leads/constants/constants.js';
+import { MultiTextInput } from './MultiTextInput.jsx';
 import { OptionPicker } from './OptionPicker.jsx';
 import { leadsStrings } from '../strings.js';
 
@@ -16,15 +17,6 @@ const ACTIVITY_PILLS = LAST_ACTIVITY_WINDOWS.map((o) => ({ id: o.value, label: o
 const TENURE_PILLS = [{ id: '', label: 'Any' }, ...ROLE_TENURE_OPTIONS.map((o) => ({ id: o.value, label: o.label }))];
 
 const hint = 'text-[length:var(--ui-t-meta)] text-[var(--ui-text-tertiary)] leading-[1.45]';
-
-/** Hands `local` to `commit` once it has stopped changing for a beat, and only when it differs from what is already applied. */
-function useDebouncedCommit(local, applied, commit) {
-  useEffect(() => {
-    if (local === applied) return undefined;
-    const id = setTimeout(() => commit(local), TEXT_DEBOUNCE_MS);
-    return () => clearTimeout(id);
-  }, [local]); // eslint-disable-line react-hooks/exhaustive-deps
-}
 
 /** A titled group of fields — one column of the panel, or the full-width Background row. */
 function Group({ title, children, className = '' }) {
@@ -133,12 +125,13 @@ function CheckGrid({ options, value, onToggle, label }) {
 /**
  * The Leads table's "Filters ▾" control, beside Degree / Activity / Company: the column filters that are not a plain dropdown.
  *
- *   Who they are   Title (synonym-aware on the server: "CTO" also finds "Chief Technical Officer"), Location, Seniority
+ *   Who they are   Title and Location (each takes several values as chips, matched as "any of"; Title is synonym-aware on the
+ *                  server: "CTO" also finds "Chief Technical Officer"), Seniority
  *   Their role     Function (English and German titles), Time in current role
  *   Reach          Followers, Connections, Last activity
  *   Background     Skills, School, Previously at — a full-width row, because each is a searchable list
  *
- * Like the other toolbar filters it applies the moment you change it (typing waits a beat). `value` is the page's
+ * Like the other toolbar filters it applies the moment you change it (Title and Location apply when a chip is added or removed). `value` is the page's
  * `leadFilters` object (see EMPTY_LEAD_FILTERS) and `onChange` is its state setter, so it is called with an updater function.
  *
  * The panel is a portalled Popover, so the page card can no longer clip it. It is as wide as the page's content area
@@ -146,35 +139,23 @@ function CheckGrid({ options, value, onToggle, label }) {
  */
 export function LeadFilterMenu({ value = EMPTY_LEAD_FILTERS, onChange, searchId = null }) {
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState(value.title);
-  const [location, setLocation] = useState(value.location);
   const anchorRef = useRef(null);
   const titleRef = useRef(null);
   const active = countMenuFilters(value);
 
-  // A saved view or a chip can change these from outside; show it in the boxes at once (same pattern as RangeFilter).
-  const [seen, setSeen] = useState({ title: value.title, location: value.location });
-  if (seen.title !== value.title || seen.location !== value.location) {
-    setSeen({ title: value.title, location: value.location });
-    if (seen.title !== value.title) setTitle(value.title);
-    if (seen.location !== value.location) setLocation(value.location);
-  }
-
   const patch = (next) => onChange((prev) => ({ ...prev, ...next }));
-  useDebouncedCommit(title, value.title, (text) => patch({ title: text }));
-  useDebouncedCommit(location, value.location, (text) => patch({ location: text }));
+  // Title and location are lists of chips (an older saved view may still hold one string).
+  const titles = toValueList(value.title);
+  const locations = toValueList(value.location);
 
   const toggle = (key) => (v) => onChange((prev) => ({
     ...prev,
     [key]: prev[key].includes(v) ? prev[key].filter((x) => x !== v) : [...prev[key], v],
   }));
   const clearAll = () => {
-    setTitle('');
-    setLocation('');
     // Only what this menu owns: the quick chips under the toolbar keep their state.
     onChange((prev) => ({ ...EMPTY_LEAD_FILTERS, contact: prev.contact, enrichment: prev.enrichment, status: prev.status }));
   };
-  const clearText = (key, setLocal) => () => { setLocal(''); patch({ [key]: '' }); };
 
   return (
     <div ref={anchorRef} className="relative shrink-0">
@@ -216,11 +197,28 @@ export function LeadFilterMenu({ value = EMPTY_LEAD_FILTERS, onChange, searchId 
         <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 @min-[900px]:grid-cols-3 divide-y @min-[620px]:divide-y-0 divide-[var(--ui-border-hairline)]">
             <Group title="Who they are" className="@min-[620px]:border-r border-[var(--ui-border-hairline)]">
-              <Field label={t.titleLabel} active={Boolean(value.title)} onClear={clearText('title', setTitle)} hintText={t.titleHint}>
-                <Input ref={titleRef} size="sm" fullWidth leadingIcon={<Search size={13} />} value={title} placeholder={t.titlePlaceholder} aria-label={t.titleLabel} onChange={(e) => setTitle(e.target.value)} />
+              <Field label={t.titleLabel} active={titles.length > 0} onClear={() => patch({ title: [] })} hintText={t.titleHint}>
+                <MultiTextInput
+                  inputRef={titleRef}
+                  label={t.titleLabel}
+                  icon={<Search size={13} />}
+                  values={titles}
+                  onChange={(title) => patch({ title })}
+                  placeholder={t.titlePlaceholder}
+                  addPlaceholder={t.addAnother}
+                  limitPlaceholder={t.limitReached}
+                />
               </Field>
-              <Field label={t.locationLabel} active={Boolean(value.location)} onClear={clearText('location', setLocation)}>
-                <Input size="sm" fullWidth leadingIcon={<MapPin size={13} />} value={location} placeholder={t.locationPlaceholder} aria-label={t.locationLabel} onChange={(e) => setLocation(e.target.value)} />
+              <Field label={t.locationLabel} active={locations.length > 0} onClear={() => patch({ location: [] })} hintText={t.locationHint}>
+                <MultiTextInput
+                  label={t.locationLabel}
+                  icon={<MapPin size={13} />}
+                  values={locations}
+                  onChange={(location) => patch({ location })}
+                  placeholder={t.locationPlaceholder}
+                  addPlaceholder={t.addAnother}
+                  limitPlaceholder={t.limitReached}
+                />
               </Field>
               <Field label={t.seniorityLabel} active={value.seniority.length > 0} onClear={() => patch({ seniority: [] })}>
                 <CheckGrid label={t.seniorityLabel} options={LEAD_SENIORITY_OPTIONS} value={value.seniority} onToggle={toggle('seniority')} />
