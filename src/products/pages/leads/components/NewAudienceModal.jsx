@@ -24,8 +24,8 @@ import { DEFAULT_FETCH_COUNT, DEFAULT_FOLLOWERS_COUNT } from 'src/products/leads
  *              old dock form's pickers, moved here).
  *   followers — import the people who follow the connected account, or a
  *              company page it administers: `{ followers: { source, pageId? } }`.
- *   post     — import the people who commented on one LinkedIn post:
- *              `{ post: { url } }`. Any public post works, not only your own.
+ *   post     — import the people who commented on, or reacted to, one LinkedIn post:
+ *              `{ post: { url, engagement } }`. Any public post works, not only your own.
  *   csv      — upload a file: the Import page owns that flow, so picking it
  *              goes there rather than duplicating a file uploader.
  */
@@ -59,7 +59,7 @@ const SOURCES = [
     id: 'post',
     icon: MessageIcon,
     title: 'Import from a post',
-    body: 'Paste a LinkedIn post link. Spurly imports everyone who commented on it.',
+    body: 'Paste a LinkedIn post link. Spurly imports everyone who commented on it, or everyone who liked or reacted to it.',
   },
   {
     id: 'csv',
@@ -67,6 +67,11 @@ const SOURCES = [
     title: 'Upload a CSV',
     body: 'Profile URLs or names plus companies. Opens the import page, which matches and enriches each row.',
   },
+];
+
+const POST_ENGAGEMENTS = [
+  { id: 'comments', title: 'Commenters', hint: 'People who left a comment' },
+  { id: 'reactions', title: 'Likes & reactions', hint: 'People who liked or reacted' },
 ];
 
 const OWN_FOLLOWERS = 'me';
@@ -84,10 +89,10 @@ const NETWORK_DISTANCE_OPTIONS = [
   { value: 3, label: '3rd+' },
 ];
 
-function MicroLabel({ children, htmlFor }) {
+function MicroLabel({ children, htmlFor, id }) {
   const Tag = htmlFor ? 'label' : 'p';
   return (
-    <Tag htmlFor={htmlFor} className="block ui-micro !text-[var(--ui-text-secondary)] mb-[7px]">
+    <Tag id={id} htmlFor={htmlFor} className="block ui-micro !text-[var(--ui-text-secondary)] mb-[7px]">
       {children}
     </Tag>
   );
@@ -146,6 +151,7 @@ export function NewAudienceModal({ open, onClose, onSubmit, submitting = false, 
   const [source, setSource] = useState('url');
   const [url, setUrl] = useState('');
   const [postUrl, setPostUrl] = useState('');
+  const [postEngagement, setPostEngagement] = useState('comments');
   const [name, setName] = useState('');
   const [location, setLocation] = useState([]);
   const [industry, setIndustry] = useState([]);
@@ -243,7 +249,7 @@ export function NewAudienceModal({ open, onClose, onSubmit, submitting = false, 
     const count = Number(fetchCount);
     const base = { name: name.trim(), count };
     if (source === 'followers') onSubmit({ followers: followersPayload, ...base });
-    else if (source === 'post') onSubmit({ post: { url: postUrl.trim() }, ...base });
+    else if (source === 'post') onSubmit({ post: { url: postUrl.trim(), engagement: postEngagement }, ...base });
     else if (source === 'url') onSubmit({ searchUrl: url.trim(), ...base });
     else onSubmit({ filters, ...base });
   };
@@ -252,7 +258,7 @@ export function NewAudienceModal({ open, onClose, onSubmit, submitting = false, 
     setNetworkDistance((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
 
   const summary = [
-    ['Source', source === 'post' ? 'LinkedIn post commenters' : source === 'followers' ? 'LinkedIn followers' : source === 'url' ? 'LinkedIn search URL' : 'LinkedIn filters'],
+    ['Source', source === 'post' ? (postEngagement === 'reactions' ? 'LinkedIn post reactions' : 'LinkedIn post commenters') : source === 'followers' ? 'LinkedIn followers' : source === 'url' ? 'LinkedIn search URL' : 'LinkedIn filters'],
     ['Audience name', name.trim() || (source === 'followers' || source === 'post' ? 'Named for you after the import' : 'Named for you after the search')],
     source === 'post'
       ? ['Post', postUrl.trim()]
@@ -261,7 +267,7 @@ export function NewAudienceModal({ open, onClose, onSubmit, submitting = false, 
         : source === 'url'
           ? ['Search', url.trim()]
           : ['Filters', `${filterCount} ${filterCount === 1 ? 'filter' : 'filters'} selected`],
-    [source === 'post' ? 'Commenters to fetch' : source === 'followers' ? 'Followers to fetch' : 'Profiles to fetch', `${Number(fetchCount) || 0} new people`],
+    [source === 'post' ? (postEngagement === 'reactions' ? 'People who reacted to fetch' : 'Commenters to fetch') : source === 'followers' ? 'Followers to fetch' : 'Profiles to fetch', `${Number(fetchCount) || 0} new people`],
     ['Pace', source === 'followers' || source === 'post' ? 'In pages, in the background' : 'Ten results per call, in the background'],
     ['Credits', `${creditBalance.toLocaleString()} available`],
   ];
@@ -351,6 +357,30 @@ export function NewAudienceModal({ open, onClose, onSubmit, submitting = false, 
 
           {source === 'post' && (
             <div className="mt-3.5">
+              <MicroLabel id="audience-post-engagement-label">Who to import</MicroLabel>
+              <div role="radiogroup" aria-labelledby="audience-post-engagement-label" className="mb-3.5 grid grid-cols-2 gap-2">
+                {POST_ENGAGEMENTS.map((opt) => {
+                  const active = postEngagement === opt.id;
+                  return (
+                    // eslint-disable-next-line no-restricted-syntax -- a selectable card with role=radio, not a command Button
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setPostEngagement(opt.id)}
+                      className={`text-left px-3 py-2.5 rounded-[var(--ui-radius-md)] border transition-[border-color,background-color] duration-[var(--ui-dur-fast)] outline-none focus-visible:shadow-[var(--ui-focus-ring)] ${
+                        active
+                          ? 'border-[var(--ui-accent)] bg-[var(--ui-accent-wash)]'
+                          : 'border-[var(--ui-border)] bg-[var(--ui-surface-card)] hover:border-[var(--ui-border-strong,var(--ui-border))]'
+                      }`}
+                    >
+                      <span className="block text-[length:var(--ui-t-control)] font-medium text-[var(--ui-text-primary)]">{opt.title}</span>
+                      <span className="mt-0.5 block text-[length:var(--ui-t-label)] leading-[1.45] text-[var(--ui-text-quaternary)]">{opt.hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
               <MicroLabel htmlFor="audience-post-url">LinkedIn post link</MicroLabel>
               <textarea
                 id="audience-post-url"
@@ -368,7 +398,7 @@ export function NewAudienceModal({ open, onClose, onSubmit, submitting = false, 
                   postError ? 'text-[var(--ui-danger-fg)]' : 'text-[var(--ui-text-quaternary)]'
                 }`}
               >
-                {postError || 'On LinkedIn, open the ••• menu on the post and choose “Copy link to post”. Commenters arrive without a title or company until they are enriched. Replies to comments are not included.'}
+                {postError || 'On LinkedIn, open the ••• menu on the post and choose “Copy link to post”. People arrive without a title or company until they are enriched. Replies to comments are not included, and a reaction can be any type (like, celebrate, love…).'}
               </p>
             </div>
           )}
@@ -506,7 +536,7 @@ export function NewAudienceModal({ open, onClose, onSubmit, submitting = false, 
             <div className="min-w-0">
               <p className="text-[length:var(--ui-t-nav)] font-medium text-[var(--ui-text-primary)]">Ready to run</p>
               <p className="mt-[3px] text-[length:var(--ui-t-label)] text-[var(--ui-text-secondary)] leading-[1.5]">
-                {source === 'post' ? 'LinkedIn returns comments in pages, so this imports in the background over a few minutes.' : source === 'followers' ? 'LinkedIn returns followers in pages, so this imports in the background over a few minutes.' : 'LinkedIn returns ten results per call, so this imports in the background over a few minutes.'} You can
+                {source === 'post' ? `LinkedIn returns ${postEngagement === 'reactions' ? 'reactions' : 'comments'} in pages, so this imports in the background over a few minutes.` : source === 'followers' ? 'LinkedIn returns followers in pages, so this imports in the background over a few minutes.' : 'LinkedIn returns ten results per call, so this imports in the background over a few minutes.'} You can
                 leave the page — the count on Leads ticks up as pages come back.
               </p>
             </div>

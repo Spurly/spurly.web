@@ -155,6 +155,7 @@ export function DuplicateSearchDialog({ duplicate, onChoose, submitting = false 
   const exhausted = Boolean(existing?.exhausted);
   const followers = Boolean(duplicate?.payload?.followers) || existing?.mode === 'followers';
   const post = Boolean(duplicate?.payload?.post) || existing?.mode === 'post';
+  const reactions = (duplicate?.payload?.post?.engagement ?? existing?.postEngagement) === 'reactions';
   return (
     <Dialog
       open={Boolean(duplicate)}
@@ -186,7 +187,9 @@ export function DuplicateSearchDialog({ duplicate, onChoose, submitting = false 
         {exhausted ? (
           <p className="text-[var(--ui-text-secondary)]">
             {post
-              ? 'LinkedIn has already returned every commenter, so a new audience would find nobody new. Adding checks the comments again from the top for people who have commented since.'
+              ? (reactions
+                ? 'LinkedIn has already returned everyone who reacted, so a new audience would find nobody new. Adding checks the reactions again from the top for people who have reacted since.'
+                : 'LinkedIn has already returned every commenter, so a new audience would find nobody new. Adding checks the comments again from the top for people who have commented since.')
               : followers
                 ? 'LinkedIn has already returned every follower, so a new audience would find nobody new. Adding checks the list again from the top for people who have followed since.'
                 : 'LinkedIn has already returned everything for this search, so a new audience would find nobody new. Adding checks the search again from the top for people who have appeared since. To reach more people, narrow the search (location, title, company…) instead.'}
@@ -241,7 +244,7 @@ export function FetchMoreDialog({ audience, usage, onSubmit, onClose, submitting
         <FetchCountField id="fetch-more-count" value={value} onChange={setValue} usage={usage} disabled={submitting} />
         <p className="text-[length:var(--ui-t-label)] text-[var(--ui-text-secondary)] leading-[1.5]">
           {exhausted
-            ? `LinkedIn already returned ${audience?.mode === 'followers' ? 'every follower' : audience?.mode === 'post' ? 'every commenter' : 'everything for this search'}. This checks it again from the top and only adds people who are new.`
+            ? `LinkedIn already returned ${audience?.mode === 'followers' ? 'every follower' : audience?.mode === 'post' ? (audience?.postEngagement === 'reactions' ? 'everyone who reacted' : 'every commenter') : 'everything for this search'}. This checks it again from the top and only adds people who are new.`
             : 'Continues from where this audience stopped, so nobody already fetched is fetched again.'}
         </p>
       </form>

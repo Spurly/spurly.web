@@ -385,6 +385,35 @@ describe('importing from a post', () => {
     expect(body.followers).toBeUndefined();
   });
 
+  it('comments are the default, and the body says so', async () => {
+    await openPost();
+    await userEvent.type(screen.getByLabelText(/linkedin post link/i), POST);
+    expect(screen.getByRole('radio', { name: /commenters/i })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: /continue/i }));
+    await userEvent.click(screen.getByRole('button', { name: /continue/i }));
+    await userEvent.click(screen.getByRole('button', { name: /run import/i }));
+    await waitFor(() => expect(posts.some((p) => p.url === '/hub/searches')).toBe(true));
+    expect(posts.find((p) => p.url === '/hub/searches').body.post).toEqual({ url: POST, engagement: 'comments' });
+  });
+
+  it('can import the people who liked or reacted instead', async () => {
+    await openPost();
+    await userEvent.click(screen.getByRole('radio', { name: /likes & reactions/i }));
+    await userEvent.type(screen.getByLabelText(/linkedin post link/i), POST);
+    await userEvent.click(screen.getByRole('button', { name: /continue/i }));
+    expect(await screen.findByLabelText(/commenters to fetch|profiles to fetch|people who reacted to fetch/i)).toHaveValue(100);
+    await userEvent.click(screen.getByRole('button', { name: /continue/i }));
+    expect(screen.getByText('LinkedIn post reactions')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /run import/i }));
+    await waitFor(() => expect(posts.some((p) => p.url === '/hub/searches')).toBe(true));
+    expect(posts.find((p) => p.url === '/hub/searches').body.post).toEqual({ url: POST, engagement: 'reactions' });
+  });
+
+  it('describes a reactions audience', () => {
+    expect(describeSearch({ mode: 'post', postEngagement: 'reactions', postUrl: POST })).toBe(`Post reactions · ${POST}`);
+    expect(describeSearch({ mode: 'post', postEngagement: 'comments', postUrl: POST })).toBe(`Post commenters · ${POST}`);
+  });
+
   it('describes a post audience', () => {
     expect(describeSearch({ mode: 'post', postUrl: POST })).toBe(`Post commenters · ${POST}`);
     expect(describeSearch({ mode: 'post' })).toBe('Post commenters · LinkedIn post');
