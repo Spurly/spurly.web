@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import EventEmitter from 'src/shared/utils/EventEmitter.js';
 import sidebarSummaryController from '../controller/sidebarSummary.js';
 import { SIDEBAR_SUMMARY_EVENTS } from '../constants/constants.js';
-import { subscribeActiveAccount } from 'src/shared/orgAccount/activeAccount.js';
+import { subscribeActiveAccount, isAllAccountsView } from 'src/shared/orgAccount/activeAccount.js';
 
 /**
  * Polled, same interval as the notifications bell — none of these numbers
@@ -79,9 +79,12 @@ export function useSidebarSummary() {
     sidebarSummaryController.load(eventEmitter);
   }, [eventEmitter]);
 
+  // The all-accounts view (leads page, "All accounts" chosen) sums the whole org; every other page and choice is one account.
+  // Read on every render (the layout re-renders on navigation), so moving between the two kinds of page refetches at once.
+  const allView = isAllAccountsView();
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, allView]);
 
   // D59: choosing another "Acting as" account refetches at once, so the badges are never another account's.
   useEffect(() => subscribeActiveAccount(() => load()), [load]);

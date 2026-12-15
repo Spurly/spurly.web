@@ -25,6 +25,28 @@ describe('all-accounts view', () => {
     expect(getActiveAccountId()).toBe('a1');
   });
 
+  test('the chip counts and filter options count what the table shows: every account in the all view, one account otherwise', () => {
+    setAllAccountsView(true);
+    for (const url of ['/hub/leads/filter-counts', '/hub/leads/filter-options']) {
+      expect(withActiveAccount({ method: 'get', url, params: { q: 'x' } }).params).toEqual({ q: 'x' });
+    }
+    setActiveAccountId('a2');
+    expect(isAllAccountsView()).toBe(false);
+    for (const url of ['/hub/leads/filter-counts', '/hub/leads/filter-options']) {
+      expect(withActiveAccount({ method: 'get', url, params: { q: 'x' } }).params).toEqual({ q: 'x', accountId: 'a2' });
+    }
+  });
+
+  test('the sidebar counts are the whole org in the all view (so they match the table), one account elsewhere', () => {
+    setAllAccountsView(true);
+    expect(withActiveAccount({ method: 'get', url: '/hub/summary' }).params).toBeUndefined();
+    goto('/hub/campaigns');
+    expect(withActiveAccount({ method: 'get', url: '/hub/summary' }).params).toEqual({ accountId: 'a1' });
+    goto('/hub/leads');
+    setActiveAccountId('a2');
+    expect(withActiveAccount({ method: 'get', url: '/hub/summary' }).params).toEqual({ accountId: 'a2' });
+  });
+
   test('profile viewers: reads and "Sync all" carry no account in the all view, one account is still named otherwise', () => {
     goto('/hub/viewers');
     setAllAccountsView(true);

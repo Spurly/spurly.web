@@ -12,7 +12,7 @@ import { toneVar } from 'src/products/leads/filterTones.js';
  * narrow screen instead of wrapping into rows. `trailing` (Views) stays pinned at the right.
  *
  * `value` is the page's leadFilters object and `onChange` its state setter (called with an updater). `counts` is
- * GET /hub/leads/filter-counts, or null while loading / when a group has none (status, when acting as one org account).
+ * GET /hub/leads/filter-counts, or null while loading.
  */
 const SHORT = {
   hasEmail: 'Email', hasPhone: 'Phone', hasWebsite: 'Website', none: 'None',

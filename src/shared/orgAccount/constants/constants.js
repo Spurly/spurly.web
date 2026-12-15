@@ -19,6 +19,11 @@ export const ORG_ACCOUNT_BOUND_PATHS = [
   /^\/hub\/enrichment\/[^/]+\/retry$/,
   // Account isolation: the lists an account works are its own, so these carry the account too.
   /^\/hub\/(leads|lead-companies|lists|campaigns|sequences)$/,
+  // The numbers beside the Leads filter chips and the Skills / School / Previous-company options are counted over the same
+  // leads the table shows, so they follow the acting account exactly like the list does.
+  /^\/hub\/leads\/(filter-counts|filter-options)$/,
+  // Enrichment campaigns: the list, one campaign and its leads are that account's own.
+  /^\/hub\/enrichment(\/[^/]+(\/leads)?)?$/,
   /^\/imported-leads(\/|$)/,
   // D59: the sidebar counts follow the acting account.
   /^\/hub\/summary(\/dashboard)?$/,
@@ -33,7 +38,7 @@ export const ORG_ACCOUNT_BODY_PATHS = [/^\/hub\/campaigns$/, /^\/hub\/sequences$
  */
 export const ORG_ALL_VIEW_PAGES = ['/hub/leads', '/hub/network', '/hub/viewers'];
 /** GET requests that, in the all-accounts view, are sent WITHOUT an account so the server returns every account's rows. */
-export const ORG_ALL_VIEW_READS = [/^\/hub\/leads$/, /^\/hub\/lead-companies$/, /^\/hub\/searches(\/[^/]+)?$/, /^\/hub\/network$/, /^\/hub\/profile-viewers$/];
+export const ORG_ALL_VIEW_READS = [/^\/hub\/leads$/, /^\/hub\/leads\/(filter-counts|filter-options)$/, /^\/hub\/lead-companies$/, /^\/hub\/summary(\/dashboard)?$/, /^\/hub\/searches(\/[^/]+)?$/, /^\/hub\/network$/, /^\/hub\/profile-viewers$/];
 /** POST requests that, in the all-accounts view, are also sent without an account (the server acts on every account). */
 export const ORG_ALL_VIEW_WRITES = [/^\/hub\/network\/sync$/, /^\/hub\/profile-viewers\/sync$/];
 /** One lead's own requests (open, enrich, follow...) in the all-accounts view act through an account that holds that lead. */

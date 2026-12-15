@@ -50,6 +50,23 @@ describe('active org account', () => {
     expect(withActiveAccount({ method: 'post', url: '/hub/network/sync', data: {} }).data).toEqual({ accountId: 'acc1' });
   });
 
+  test('the filter-chip counts and filter options follow the acting account, like the list they count', () => {
+    setActiveAccountId('acc1');
+    for (const url of ['/hub/leads/filter-counts', '/hub/leads/filter-options']) {
+      expect(withActiveAccount({ method: 'get', url }).params).toEqual({ accountId: 'acc1' });
+    }
+    // The same query params the list sends must not displace the account.
+    expect(withActiveAccount({ method: 'get', url: '/hub/leads/filter-counts', params: { q: 'x' } }).params).toEqual({ q: 'x', accountId: 'acc1' });
+  });
+
+  test('enrichment campaigns (list, one campaign, its leads) follow the acting account; creating still sends it in the body', () => {
+    setActiveAccountId('acc1');
+    for (const url of ['/hub/enrichment', '/hub/enrichment/E1', '/hub/enrichment/E1/leads']) {
+      expect(withActiveAccount({ method: 'get', url }).params).toEqual({ accountId: 'acc1' });
+    }
+    expect(withActiveAccount({ method: 'post', url: '/hub/enrichment', data: { leadIds: [] } }).data).toEqual({ leadIds: [], accountId: 'acc1' });
+  });
+
   test('the lead, audience, campaign and sequence lists are account-bound (account isolation)', () => {
     setActiveAccountId('acc1');
     for (const url of ['/hub/leads', '/hub/lead-companies', '/hub/searches', '/hub/campaigns', '/hub/sequences']) {

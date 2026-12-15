@@ -267,6 +267,8 @@ export function LeadDrawer({ lead, onClose, onResolved }) {
       // failed resolve should not block reading what the lead list already
       // knew (name, headline, location) — only the extra sections stay empty.
       setError(err?.response?.data?.message || 'Could not load the full profile.');
+      // The one exception: hitting the account's daily enrichment amount is news the person should not miss, so it is also a toast.
+      if (err?.response?.data?.code === 'DAILY_ENRICH_LIMIT') toast.error(getToastError(err, 'Daily enrichment amount reached'));
       setResolving(false);
     });
     leadController.resolveProfile(callEmitter, lead._id);

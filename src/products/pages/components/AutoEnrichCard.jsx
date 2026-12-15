@@ -4,6 +4,7 @@ import { SectionCard } from 'src/core/primitives/SectionCard';
 import { useAutoEnrich } from 'src/products/settings/hooks/useAutoEnrich.js';
 import { AUTO_ENRICH_AMOUNT_PICKS } from 'src/products/settings/constants/constants.js';
 import { autoEnrichStrings as t } from './autoEnrichStrings.js';
+import { AutoEnrichActivity } from './AutoEnrichActivity.jsx';
 
 /**
  * Settings card for automatic profile enrichment. Everything shown is what the server answered: the allowed range,
@@ -105,6 +106,7 @@ export function AutoEnrichCard({ org = false }) {
                 {t.progress(progress.usedToday ?? 0, progress.waiting ?? 0, progress.needing ?? 0)}
               </p>
             )}
+            <AutoEnrichActivity accounts={setting.accounts} recent={setting.recent} history={setting.history} />
             <p className="text-[length:var(--ui-t-label)] text-[var(--ui-text-tertiary)] leading-[1.45]">{t.startsNote} {t.footnote}</p>
           </div>
         )}
