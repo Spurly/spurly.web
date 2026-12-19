@@ -74,7 +74,9 @@ export function FaqBlock({ meta }) {
       {meta.faq.map((f) => (
         <div key={f.q}>
           <h3>{f.q}</h3>
-          <p>{f.a}</p>
+          <p>{f.a.split(/([\w.+-]+@[\w.-]+\.[a-z]{2,})/gi).map((part, index) =>
+            index % 2 ? <a key={index} href={`mailto:${part}`}>{part}</a> : part
+          )}</p>
         </div>
       ))}
     </section>
